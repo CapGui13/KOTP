@@ -10,6 +10,7 @@ on:
       - 'tests/manual-pp.test.mjs'
       - 'tests/update-pp.test.mjs'
       - '.github/workflows/check-kotp.yml'
+      - '.github/workflows/update-pp.yml'
   pull_request:
     branches: [main]
   workflow_dispatch:

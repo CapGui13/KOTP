@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {readFile} from 'node:fs/promises';
-import { parseEmbedded, serializeEmbedded, applyGains, updateDocument, makeFfbClient, renewedForSeason } from '../scripts/update-pp.mjs';
+import { parseEmbedded, serializeEmbedded, applyGains, updateDocument, makeFfbClient, renewedForSeason, shouldSkipScheduledUpdate } from '../scripts/update-pp.mjs';
 const data=()=>({mode:'provence',season:{id:38,label:'2026/2027'},count:2,generated_at:'2026-10-31T20:00:00Z',province:{},players:[
   {person_id:17, first_name:'Zoé',last_name:'Z',pp_base:125,pp_withdrawal:-15,pp_gained:5,pp_total:115,ic:89,rank:2},
   {person_id:18, first_name:'Anne',last_name:'A',pp_base:250,pp_withdrawal:-28,pp_gained:10,pp_total:232,ic:95,rank:1}
@@ -107,4 +107,27 @@ test('un joueur redevenu actif retrouve un rang au prochain calcul',()=>{
  applyGains(d,new Map([[17,1],[18,200]]));
  assert.equal(d.players[1].rank,1);
  assert.equal(d.players[0].rank,2);
+});
+
+const lastPP = timestamp => ({province:{last_pp_update_at:timestamp}});
+test('MAJ du dimanche réussie : sauter uniquement la prochaine exécution automatique', () => {
+  assert.equal(shouldSkipScheduledUpdate(lastPP('2026-11-29T08:00:00Z'),'2026-11-29T19:00:00Z'),true);
+  assert.equal(shouldSkipScheduledUpdate(lastPP('2026-11-29T08:00:00Z'),'2026-12-06T19:00:00Z'),false);
+});
+test('samedi soir et dimanche en heure de Paris : limite hiver', () => {
+  assert.equal(shouldSkipScheduledUpdate(lastPP('2026-11-28T22:59:59Z'),'2026-11-29T19:00:00Z'),false);
+  assert.equal(shouldSkipScheduledUpdate(lastPP('2026-11-28T23:00:00Z'),'2026-11-29T19:00:00Z'),true);
+});
+test('limite dimanche en heure d’été', () => {
+  assert.equal(shouldSkipScheduledUpdate(lastPP('2026-07-04T21:59:59Z'),'2026-07-05T18:00:00Z'),false);
+  assert.equal(shouldSkipScheduledUpdate(lastPP('2026-07-04T22:00:00Z'),'2026-07-05T18:00:00Z'),true);
+});
+test('workflow retardé au lundi : ne pas refaire les PP déjà publiés dimanche', () => {
+  assert.equal(shouldSkipScheduledUpdate(lastPP('2026-11-29T18:00:00Z'),'2026-11-30T00:30:00Z'),true);
+  assert.equal(shouldSkipScheduledUpdate(lastPP('2026-11-28T18:00:00Z'),'2026-11-30T00:30:00Z'),false);
+});
+test('absence de MAJ publiée ou date incohérente : ne pas sauter', () => {
+  for (const data of [{},lastPP('invalid'),lastPP('2026-11-29T20:00:00Z'),{generated_at:'2026-11-29T08:00:00Z'}]) {
+    assert.equal(shouldSkipScheduledUpdate(data,'2026-11-29T19:00:00Z'),false);
+  }
 });

@@ -4,6 +4,7 @@ Classement de bridge du Comité de Provence — saison 2026/2027, **PP Base ≥ 
 
 - Le site public utilise `index.html` (GitHub Pages).
 - Les **PP gagnés** sont vérifiés chaque **dimanche à 20 h 00, heure de Paris** grâce à GitHub Actions.
+- Si une MAJ réussie est déjà publiée depuis le dimanche courant (heure de Paris), le lancement automatique ne contacte pas la FFB et ne modifie pas le classement. La prochaine MAJ automatique est prévue le dimanche suivant. Un lancement retardé par GitHub après minuit respecte aussi cette règle.
 - Le même contrôle peut être lancé à tout moment depuis **Actions → MAJ PP KOTP → Run workflow → Run workflow**.
 - Le classement, les tris et les couleurs restent accessibles aux visiteurs, **sans compte FFB**.
 - Les PP Base et les abattements enregistrés restent inchangés. Si la FFB change de saison ou si une requête échoue définitivement, **le site n'est pas modifié**.

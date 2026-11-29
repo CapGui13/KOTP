@@ -284,10 +284,36 @@ export async function updateDocument(html, options) {
   return { html: serializeEmbedded(html, data), count: gains.size, generated_at: data.generated_at };
 }
 
+// Calendrier civil de Paris, indépendant du fuseau du serveur GitHub.
+const parisDayFormatter = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit'
+});
+function parisDay(date) {
+  const parts = Object.fromEntries(parisDayFormatter.formatToParts(date).map(p => [p.type, p.value]));
+  return Date.UTC(Number(parts.year), Number(parts.month) - 1, Number(parts.day));
+}
+export function shouldSkipScheduledUpdate(data, now = new Date()) {
+  const last = data?.province?.last_pp_update_at;
+  if (typeof last !== 'string' || !last) return false;
+  const lastMs = Date.parse(last);
+  const nowMs = new Date(now).getTime();
+  if (!Number.isFinite(lastMs) || !Number.isFinite(nowMs) || lastMs > nowMs) return false;
+  const today = parisDay(new Date(nowMs));
+  const sunday = today - new Date(today).getUTCDay() * 86400000;
+  // Un lancement GitHub retardé après minuit ne refait pas non plus une MAJ
+  // déjà publiée le dimanche (ou plus récemment).
+  return parisDay(new Date(lastMs)) >= sunday;
+}
+
 async function main() {
   const file = resolve(process.argv[2] || 'index.html');
   const dryRun = process.argv.includes('--dry-run');
   const html = await readFile(file, 'utf8');
+  if (process.argv.includes('--scheduled-check')) {
+    const { data } = parseEmbedded(html);
+    console.log('skip=' + shouldSkipScheduledUpdate(data));
+    return;
+  }
   const result = await updateDocument(html, { email: process.env.FFB_EMAIL, password: process.env.FFB_PASSWORD });
   if (!dryRun) {
     const temp = file + '.pending';

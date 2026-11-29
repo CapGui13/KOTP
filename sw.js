@@ -1,6 +1,6 @@
 /* KOTP : page principale toujours recherchée en ligne en priorité.
    Le cache sert uniquement au démarrage hors connexion. */
-const CACHE_VERSION = 'kotp-shell-v2';
+const CACHE_VERSION = 'kotp-shell-v3';
 const APP_ROOT = self.registration.scope;
 const HOME_URL = new URL('./', APP_ROOT).href;
 const ASSETS = ['./', './manifest.webmanifest', './icons/icon-180.png', './icons/icon-192.png', './icons/icon-512.png'];
@@ -30,6 +30,8 @@ self.addEventListener('fetch', event => {
   if (url.origin !== self.location.origin || !url.pathname.startsWith(ROOT_PATH)) return;
 
   if (request.mode === 'navigate') {
+    // Ne jamais mettre une page de configuration dans le cache du classement.
+    if (url.pathname !== ROOT_PATH && url.pathname !== new URL('index.html', APP_ROOT).pathname) return;
     event.respondWith((async () => {
       const cache = await caches.open(CACHE_VERSION);
       try {

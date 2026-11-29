@@ -1,0 +1,11 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow"><meta name="theme-color" content="#172b4d"><title>KOTP — Configuration</title>
+<link rel="icon" href="/KOTP/icons/icon-192.png">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f7fb;color:#172b4d;font:16px Inter,"Segoe UI",Arial,sans-serif}header{background:#172b4d;color:white;padding:16px;font-weight:800;font-size:20px}main{max-width:520px;margin:24px auto;padding:0 16px}section{background:white;border:1px solid #c9d9e8;border-radius:8px;padding:20px}h1{font-size:21px;margin:0 0 16px}p{line-height:1.5}label{font-weight:600}input{display:block;width:100%;margin:8px 0;padding:10px;font:inherit;border:1px solid #c9d9e8;border-radius:5px}button{font:inherit;padding:9px 13px;border:1px solid #c9d9e8;border-radius:5px;background:white;color:#172b4d;cursor:pointer}button[type=submit]{background:#172b4d;color:white}button:disabled{opacity:.55}nav{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}a{color:#172b4d}small{display:block;line-height:1.5}
+</style></head><body><header>KOTP - King Of The Provence</header><main><section><h1>Configuration GitHub</h1><p id="state" role="status">Vérification du stockage local…</p>
+<form id="config"><label for="token">Token GitHub</label><input id="token" type="password" autocomplete="off" spellcheck="false" required>
+<small>Token limité au dépôt KOTP (Actions : lecture et écriture). Conservé dans ce navigateur uniquement. Ne pas utiliser sur un appareil partagé.</small>
+<nav><button type="submit" id="save">Enregistrer</button><button type="button" id="remove">Supprimer le token</button></nav></form>
+<p id="feedback" role="status"></p><a href="/KOTP/">Retour au classement</a></section></main>
+<script type="module" src="/KOTP/scripts/cfg.mjs?v=1"></script></body></html>

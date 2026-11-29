@@ -1,6 +1,6 @@
 const REPO = 'CapGui13/KOTP';
 const WORKFLOW = 'update-pp.yml';
-const KEY = 'kotp.github.actions.token.v1';
+export const KEY = 'kotp.github.actions.token.v1';
 const API = 'https://api.github.com/repos/' + REPO;
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 export function findRun(runs, requestId) {
@@ -14,22 +14,24 @@ export function extractTimestamp(html) {
 export function tokenVisibility(token) {
   return { runHidden: !token };
 }
+export async function github(path, auth, options = {}) {
+  const response = await fetch(API + path, { ...options, cache:'no-store', redirect:'error',
+    headers: { Accept:'application/vnd.github+json', Authorization:'Bearer ' + auth,
+      'X-GitHub-Api-Version':'2022-11-28', ...(options.body ? {'Content-Type':'application/json'} : {}) } });
+  if (!response.ok) throw new Error('GitHub : HTTP ' + response.status +
+    (response.status === 401 || response.status === 403 ? ' — vérifie le token et ses permissions.' : ''));
+  return response.status === 204 ? null : response.json();
+}
 function mount() {
   const toolbar = document.querySelector('.search-toolbar');
   if (!toolbar) return;
   const root = document.createElement('div');
   root.className = 'kotp-manual';
   root.hidden = true;
-  root.innerHTML = `<button type="button" class="kotp-run" hidden>MAJ</button>
-    <dialog class="kotp-dialog"><form method="dialog"><h2>Configuration GitHub</h2>
-      <p>Token GitHub à accès limité au seul dépôt KOTP (Actions : lecture et écriture). Ne pas utiliser un token général.</p>
-      <label>Token <input type="password" autocomplete="off" spellcheck="false" aria-label="Token GitHub"></label>
-      <p>Le token est conservé dans ce navigateur pour cette origine. Ne le mémorise pas sur un appareil partagé.</p>
-      <div class="kotp-dialog-buttons"><button type="button" class="kotp-save">Enregistrer</button><button type="button" class="kotp-remove">Supprimer le token</button><button value="cancel">Fermer</button></div>
-      <p class="kotp-config-status" role="status"></p></form></dialog>`;
+  root.innerHTML = `<button type="button" class="kotp-run" hidden>MAJ</button>`;
   toolbar.append(root);
   const css = document.createElement('style');
-  css.textContent = '.kotp-manual{display:flex;align-items:center;gap:8px;flex-shrink:0}.kotp-manual[hidden],.kotp-manual [hidden],.kotp-status[hidden]{display:none!important}.kotp-manual button,.kotp-dialog button{font:inherit;font-size:12px;padding:7px 10px;border:1px solid var(--line);border-radius:5px;background:white;color:var(--navy);cursor:pointer}.kotp-manual .kotp-run{background:var(--navy);color:white;font-weight:800}.kotp-manual button:disabled,.kotp-dialog button:disabled{opacity:.55;cursor:default}.kotp-dialog{max-width:min(440px,calc(100vw - 24px));border:1px solid var(--line);border-radius:8px;padding:20px;color:var(--navy)}.kotp-dialog::backdrop{background:#0007}.kotp-dialog h2{margin-top:0;font-size:18px}.kotp-dialog input{width:100%;margin:7px 0;padding:9px;font:inherit}.kotp-dialog-buttons{display:flex;gap:6px;flex-wrap:wrap}.kotp-status{padding:9px 14px;border-bottom:1px solid var(--line);font-size:13px;color:var(--navy);overflow-wrap:anywhere}.kotp-status progress{width:100%;margin-top:5px}.kotp-status a{color:inherit}@media(max-width:760px){.search-toolbar.kotp-has-token{flex-wrap:wrap}.kotp-manual{margin-left:auto}.kotp-manual button{font-size:11px;padding:6px 8px}}';
+  css.textContent = '.kotp-manual{display:flex;align-items:center;gap:8px;flex-shrink:0}.kotp-manual[hidden],.kotp-manual [hidden],.kotp-status[hidden]{display:none!important}.kotp-manual button{font:inherit;font-size:12px;padding:7px 10px;border:1px solid var(--line);border-radius:5px;background:white;color:var(--navy);cursor:pointer}.kotp-manual .kotp-run{background:var(--navy);color:white;font-weight:800}.kotp-manual button:disabled:disabled{opacity:.55;cursor:default}.kotp-status{padding:9px 14px;border-bottom:1px solid var(--line);font-size:13px;color:var(--navy);overflow-wrap:anywhere}.kotp-status progress{width:100%;margin-top:5px}.kotp-status a{color:inherit}@media(max-width:760px){.search-toolbar.kotp-has-token{flex-wrap:wrap}.kotp-manual{margin-left:auto}.kotp-manual button{font-size:11px;padding:6px 8px}}';
   document.head.append(css);
   const status = document.createElement('div');
   status.className = 'kotp-status';
@@ -43,12 +45,6 @@ function mount() {
   status.append(message, link, progress);
   toolbar.after(status);
   const run = root.querySelector('.kotp-run');
-  const dialog = root.querySelector('dialog');
-  document.body.append(dialog);
-  const input = dialog.querySelector('input');
-  const save = dialog.querySelector('.kotp-save');
-  const remove = dialog.querySelector('.kotp-remove');
-  const feedback = dialog.querySelector('.kotp-config-status');
   let token = '';
   try { token = localStorage.getItem(KEY) || ''; } catch {}
   let busy = false;
@@ -63,34 +59,6 @@ function mount() {
     status.hidden = false; message.textContent = msg; progress.hidden = !working;
     link.hidden = !url; if (url) link.href = url; else link.removeAttribute('href');
   }
-  async function github(path, auth, options = {}) {
-    const response = await fetch(API + path, { ...options, cache:'no-store', redirect:'error',
-      headers: { Accept:'application/vnd.github+json', Authorization:'Bearer ' + auth,
-        'X-GitHub-Api-Version':'2022-11-28', ...(options.body ? {'Content-Type':'application/json'} : {}) } });
-    if (!response.ok) throw new Error('GitHub : HTTP ' + response.status +
-      (response.status === 401 || response.status === 403 ? ' — vérifie le token et ses permissions.' : ''));
-    return response.status === 204 ? null : response.json();
-  }
-  function openConfig() {
-    if (busy) return;
-    input.value = ''; feedback.textContent = token ? 'Un token est enregistré. Saisis-en un autre pour le remplacer.' : '';
-    dialog.showModal();
-  }
-  dialog.addEventListener('close', () => { input.value = ''; });
-  save.addEventListener('click', async () => {
-    const candidate = input.value.trim();
-    if (!candidate) { feedback.textContent = 'Saisis un token GitHub.'; return; }
-    save.disabled = true; remove.disabled = true;
-    try {
-      await github('/actions/workflows/' + WORKFLOW, candidate);
-      localStorage.setItem(KEY,candidate); token = candidate; show(); dialog.close();
-    } catch (e) { feedback.textContent = e instanceof Error ? e.message : 'Impossible de vérifier ou conserver le token.'; }
-    finally { save.disabled = false; remove.disabled = false; }
-  });
-  remove.addEventListener('click', () => {
-    try { localStorage.removeItem(KEY); token = ''; show(); dialog.close(); status.hidden = true; }
-    catch { feedback.textContent = 'Impossible de supprimer le token enregistré.'; }
-  });
   window.addEventListener('storage', e => {
     if (e.key === KEY || e.key === null) {
       try { token = localStorage.getItem(KEY) || ''; } catch { token = ''; }
@@ -152,12 +120,6 @@ function mount() {
     } finally { busy = false; show(); }
   });
   show();
-  // Accès explicite à la configuration, sans aucun bouton ni lien sur le classement.
-  const configUrl = new URL(location.href);
-  if (configUrl.searchParams.get('configuration') === '1') {
-    configUrl.searchParams.delete('configuration');
-    history.replaceState(history.state, '', configUrl.href);
-    openConfig();
-  }
+
 }
 if (typeof document !== 'undefined') mount();

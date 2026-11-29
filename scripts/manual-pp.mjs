@@ -12,15 +12,15 @@ export function extractTimestamp(html) {
   return match && Number.isFinite(Date.parse(match[1])) ? Date.parse(match[1]) : null;
 }
 export function tokenVisibility(token) {
-  return { configHidden: Boolean(token), runHidden: !token, manageHidden: !token };
+  return { runHidden: !token };
 }
 function mount() {
   const toolbar = document.querySelector('.search-toolbar');
   if (!toolbar) return;
   const root = document.createElement('div');
   root.className = 'kotp-manual';
-  root.innerHTML = `<button type="button" class="kotp-config" aria-label="Configuration du token GitHub" title="Configuration GitHub">Configuration</button>
-    <button type="button" class="kotp-run" hidden>MAJ</button>
+  root.hidden = true;
+  root.innerHTML = `<button type="button" class="kotp-run" hidden>MAJ</button>
     <dialog class="kotp-dialog"><form method="dialog"><h2>Configuration GitHub</h2>
       <p>Token GitHub à accès limité au seul dépôt KOTP (Actions : lecture et écriture). Ne pas utiliser un token général.</p>
       <label>Token <input type="password" autocomplete="off" spellcheck="false" aria-label="Token GitHub"></label>
@@ -28,12 +28,8 @@ function mount() {
       <div class="kotp-dialog-buttons"><button type="button" class="kotp-save">Enregistrer</button><button type="button" class="kotp-remove">Supprimer le token</button><button value="cancel">Fermer</button></div>
       <p class="kotp-config-status" role="status"></p></form></dialog>`;
   toolbar.append(root);
-  const manage = document.createElement('a');
-  manage.href = '#'; manage.className = 'kotp-token-manage'; manage.textContent = 'Gérer le token'; manage.hidden = true;
-  const page = toolbar.closest('main');
-  (page || toolbar.parentElement).append(manage);
   const css = document.createElement('style');
-  css.textContent = '.kotp-manual{display:flex;align-items:center;gap:8px;flex-shrink:0}.kotp-manual [hidden],.kotp-status[hidden]{display:none!important}.kotp-manual button{font:inherit;font-size:12px;padding:7px 10px;border:1px solid var(--line);border-radius:5px;background:white;color:var(--navy);cursor:pointer}.kotp-manual .kotp-run{background:var(--navy);color:white;font-weight:800}.kotp-manual button:disabled{opacity:.55;cursor:default}.kotp-dialog{max-width:min(440px,calc(100vw - 24px));border:1px solid var(--line);border-radius:8px;padding:20px;color:var(--navy)}.kotp-dialog::backdrop{background:#0007}.kotp-dialog h2{margin-top:0;font-size:18px}.kotp-dialog input{width:100%;margin:7px 0;padding:9px;font:inherit}.kotp-dialog-buttons{display:flex;gap:6px;flex-wrap:wrap}.kotp-status{padding:9px 14px;border-bottom:1px solid var(--line);font-size:13px;color:var(--navy);overflow-wrap:anywhere}.kotp-status progress{width:100%;margin-top:5px}.kotp-status a{color:inherit}.kotp-token-manage{display:block;width:fit-content;margin:12px 0 0 auto;font-size:11px;color:var(--muted);text-decoration:underline;text-underline-offset:2px}.kotp-token-manage[hidden]{display:none!important}.kotp-token-manage[aria-disabled=true]{opacity:.5;pointer-events:none}@media(max-width:760px){.search-toolbar{flex-wrap:wrap}.kotp-manual{margin-left:auto}.kotp-manual button{font-size:11px;padding:6px 8px}}';
+  css.textContent = '.kotp-manual{display:flex;align-items:center;gap:8px;flex-shrink:0}.kotp-manual[hidden],.kotp-manual [hidden],.kotp-status[hidden]{display:none!important}.kotp-manual button,.kotp-dialog button{font:inherit;font-size:12px;padding:7px 10px;border:1px solid var(--line);border-radius:5px;background:white;color:var(--navy);cursor:pointer}.kotp-manual .kotp-run{background:var(--navy);color:white;font-weight:800}.kotp-manual button:disabled,.kotp-dialog button:disabled{opacity:.55;cursor:default}.kotp-dialog{max-width:min(440px,calc(100vw - 24px));border:1px solid var(--line);border-radius:8px;padding:20px;color:var(--navy)}.kotp-dialog::backdrop{background:#0007}.kotp-dialog h2{margin-top:0;font-size:18px}.kotp-dialog input{width:100%;margin:7px 0;padding:9px;font:inherit}.kotp-dialog-buttons{display:flex;gap:6px;flex-wrap:wrap}.kotp-status{padding:9px 14px;border-bottom:1px solid var(--line);font-size:13px;color:var(--navy);overflow-wrap:anywhere}.kotp-status progress{width:100%;margin-top:5px}.kotp-status a{color:inherit}@media(max-width:760px){.search-toolbar.kotp-has-token{flex-wrap:wrap}.kotp-manual{margin-left:auto}.kotp-manual button{font-size:11px;padding:6px 8px}}';
   document.head.append(css);
   const status = document.createElement('div');
   status.className = 'kotp-status';
@@ -46,9 +42,9 @@ function mount() {
   link.hidden = true; link.target = '_blank'; link.rel = 'noopener noreferrer'; link.textContent = ' — Suivre sur GitHub';
   status.append(message, link, progress);
   toolbar.after(status);
-  const config = root.querySelector('.kotp-config');
   const run = root.querySelector('.kotp-run');
   const dialog = root.querySelector('dialog');
+  document.body.append(dialog);
   const input = dialog.querySelector('input');
   const save = dialog.querySelector('.kotp-save');
   const remove = dialog.querySelector('.kotp-remove');
@@ -58,12 +54,10 @@ function mount() {
   let busy = false;
   function show() {
     const visibility = tokenVisibility(token);
-    config.hidden = visibility.configHidden;
+    root.hidden = visibility.runHidden;
     run.hidden = visibility.runHidden;
-    manage.hidden = visibility.manageHidden;
-    run.disabled = busy; config.disabled = busy;
-    manage.setAttribute('aria-disabled', String(busy));
-    manage.tabIndex = busy ? -1 : 0;
+    toolbar.classList.toggle('kotp-has-token', !visibility.runHidden);
+    run.disabled = busy;
   }
   function report(msg, working = false, url = '') {
     status.hidden = false; message.textContent = msg; progress.hidden = !working;
@@ -82,8 +76,6 @@ function mount() {
     input.value = ''; feedback.textContent = token ? 'Un token est enregistré. Saisis-en un autre pour le remplacer.' : '';
     dialog.showModal();
   }
-  config.addEventListener('click', openConfig);
-  manage.addEventListener('click', e => { e.preventDefault(); openConfig(); });
   dialog.addEventListener('close', () => { input.value = ''; });
   save.addEventListener('click', async () => {
     const candidate = input.value.trim();
@@ -160,5 +152,12 @@ function mount() {
     } finally { busy = false; show(); }
   });
   show();
+  // Accès explicite à la configuration, sans aucun bouton ni lien sur le classement.
+  const configUrl = new URL(location.href);
+  if (configUrl.searchParams.get('configuration') === '1') {
+    configUrl.searchParams.delete('configuration');
+    history.replaceState(history.state, '', configUrl.href);
+    openConfig();
+  }
 }
 if (typeof document !== 'undefined') mount();

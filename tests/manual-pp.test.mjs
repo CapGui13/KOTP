@@ -12,7 +12,7 @@ test('date de publication valide uniquement', () => {
   assert.equal(extractTimestamp(''),null);
 });
 
-test('Configuration et MAJ sont mutuellement exclusives', () => {
-  assert.deepEqual(tokenVisibility(''), {configHidden:false,runHidden:true,manageHidden:true});
-  assert.deepEqual(tokenVisibility('token-test'), {configHidden:true,runHidden:false,manageHidden:false});
+test('MAJ est masqué sans token et visible avec token', () => {
+  assert.deepEqual(tokenVisibility(''), {runHidden:true});
+  assert.deepEqual(tokenVisibility('token-test'), {runHidden:false});
 });

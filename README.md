@@ -3,7 +3,7 @@
 Classement de bridge du Comité de Provence — saison 2026/2027, **PP Base ≥ 125**.
 
 - Le site public utilise `index.html` (GitHub Pages).
-- Les **PP gagnés** sont vérifiés chaque **dimanche à 23 h 59, heure de Paris** grâce à GitHub Actions.
+- Les **PP gagnés** sont vérifiés chaque **dimanche à 20 h 00, heure de Paris** grâce à GitHub Actions.
 - Le même contrôle peut être lancé à tout moment depuis **Actions → MAJ PP KOTP → Run workflow → Run workflow**.
 - Le classement, les tris et les couleurs restent accessibles aux visiteurs, **sans compte FFB**.
 - Les PP Base et les abattements enregistrés restent inchangés. Si la FFB change de saison ou si une requête échoue définitivement, **le site n'est pas modifié**.
@@ -33,3 +33,6 @@ Page publique, une fois Pages activé : **https://capgui13.github.io/KOTP/**.
 Le programme consulte les mêmes API que la version KOTP d'origine via le relais FFB existant. Le HTML public est en lecture seule : aucun formulaire de connexion, mot de passe, jeton de session ni clé Firebase ne figure dans son code.
 
 **Alerte GitHub historique :** la clé Firebase figurait dans un ancien commit public. La suppression du HTML actuel ne supprime pas l'historique Git. Les clés API Firebase web sont souvent publiques par conception mais doivent être restreintes côté propriétaire du projet ; les réglages de la clé FFB ne sont pas sous le contrôle de ce dépôt.
+## MAJ depuis KOTP
+
+Dans Configuration, renseigner un token GitHub fine-grained limité au dépôt KOTP (Actions : Read and write). Le bouton MAJ est masqué sans token. Le token reste dans le stockage local du navigateur (partagé par les pages de la même origine) et est uniquement envoyé à api.github.com. Ne pas utiliser de token général ni d’appareil partagé. Supprimer le token via Configuration. Le suivi indique les phases du workflow et confirme la publication grâce à la date des PP ; aucun pourcentage fictif. La programmation automatique est inchangée.

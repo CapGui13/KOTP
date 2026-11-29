@@ -1,4 +1,5 @@
 name: MAJ PP KOTP
+run-name: MAJ PP KOTP ${{ inputs.request_id || 'automatique' }}
 
 on:
   schedule:
@@ -6,6 +7,11 @@ on:
     - cron: '0 20 * * 0'
       timezone: 'Europe/Paris'
   workflow_dispatch:
+    inputs:
+      request_id:
+        description: Identifiant de suivi KOTP (facultatif)
+        required: false
+        type: string
 
 permissions:
   contents: write

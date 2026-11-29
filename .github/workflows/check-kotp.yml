@@ -6,8 +6,12 @@ on:
     paths:
       - 'index.html'
       - 'scripts/update-pp.mjs'
+      - 'scripts/manual-pp.mjs'
+      - 'tests/manual-pp.test.mjs'
       - 'tests/update-pp.test.mjs'
       - '.github/workflows/check-kotp.yml'
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -22,4 +26,4 @@ jobs:
         with:
           node-version: '22'
       - name: Tests du KOTP
-        run: node --test tests/update-pp.test.mjs
+        run: node --test tests/*.test.mjs

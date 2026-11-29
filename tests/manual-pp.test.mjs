@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {findRun, extractTimestamp, tokenVisibility} from '../scripts/manual-pp.mjs';
+import {findRun, extractTimestamp, tokenVisibility, describeGitHubError} from '../scripts/manual-pp.mjs';
 test('identifie uniquement la demande manuelle exacte', () => {
   const runs=[{event:'schedule',head_branch:'main',display_title:'MAJ PP KOTP id'},{event:'workflow_dispatch',head_branch:'other',display_title:'MAJ PP KOTP id'},{event:'workflow_dispatch',head_branch:'main',display_title:'MAJ PP KOTP id',id:42}];
   assert.equal(findRun(runs,'id').id,42);
@@ -27,4 +27,12 @@ test('cfg ouvre la fenêtre au-dessus du classement et ne change pas la clé loc
   assert.match(main,/history\.replaceState\(history\.state, '', '\/KOTP\/'\)/);
   assert.match(main,/kotp\.github\.actions\.token\.v1/);
   assert.doesNotMatch(main,/kotp-config"|kotp-token-manage/);
+});
+
+test('diagnostic 403 distingue le lancement et masque les tokens', () => {
+  const msg=describeGitHubError(403,'POST','/actions/workflows/update-pp.yml/dispatches','Resource not accessible by personal access token github_pat_FAKE123','actions=write','10','github_pat_FAKE123');
+  assert.match(msg,/Déclenchement GitHub : HTTP 403/);
+  assert.match(msg,/Resource not accessible/);
+  assert.match(msg,/actions=write/);
+  assert.doesNotMatch(msg,/FAKE123/);
 });

@@ -14,6 +14,16 @@ export function extractTimestamp(html) {
 export function tokenVisibility(token) {
   return { runHidden: !token };
 }
+export function describeGitHubError(status, method, path, detail, permissions, remaining, auth) {
+  const phase = method === 'POST' && path.endsWith('/dispatches') ? 'Déclenchement' : 'Lecture';
+  const safe = value => String(value || '').replaceAll(auth || '\u0000','[masqué]').replace(/(?:github_pat_|gh[pousr]_)[A-Za-z0-9_]+/g,'[masqué]').replace(/[\r\n]/g,' ').slice(0,300);
+  let message = phase + ' GitHub : HTTP ' + status;
+  if (detail) message += ' — ' + safe(detail);
+  if (remaining === '0') message += ' — limite de requêtes atteinte.';
+  else if (status === 401 || status === 403) message += ' — vérifie le token, le dépôt KOTP et Actions (lecture et écriture).';
+  if (permissions) message += ' Permissions requises : ' + safe(permissions) + '.';
+  return message;
+}
 function mount() {
   const toolbar = document.querySelector('.search-toolbar');
   if (!toolbar) return;
@@ -67,8 +77,12 @@ function mount() {
     const response = await fetch(API + path, { ...options, cache:'no-store', redirect:'error',
       headers: { Accept:'application/vnd.github+json', Authorization:'Bearer ' + auth,
         'X-GitHub-Api-Version':'2022-11-28', ...(options.body ? {'Content-Type':'application/json'} : {}) } });
-    if (!response.ok) throw new Error('GitHub : HTTP ' + response.status +
-      (response.status === 401 || response.status === 403 ? ' — vérifie le token et ses permissions.' : ''));
+    if (!response.ok) {
+      let detail = '';
+      try { detail = (await response.json()).message || ''; } catch {}
+      throw new Error(describeGitHubError(response.status, options.method || 'GET', path, detail,
+        response.headers.get('x-accepted-github-permissions'), response.headers.get('x-ratelimit-remaining'), auth));
+    }
     return response.status === 204 ? null : response.json();
   }
   function openConfig() {

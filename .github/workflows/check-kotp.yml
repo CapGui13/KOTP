@@ -7,7 +7,6 @@ on:
       - 'index.html'
       - 'scripts/update-pp.mjs'
       - 'scripts/manual-pp.mjs'
-      - 'scripts/cfg.mjs'
       - 'cfg/index.html'
       - 'sw.js'
       - 'tests/manual-pp.test.mjs'

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {readFile} from 'node:fs/promises';
-import { parseEmbedded, serializeEmbedded, applyGains, updateDocument, makeFfbClient, renewedForSeason, shouldSkipScheduledUpdate } from '../scripts/update-pp.mjs';
+import { parseEmbedded, serializeEmbedded, applyGains, updateDocument, makeFfbClient, renewedForSeason, shouldSkipScheduledUpdate, extractSeries } from '../scripts/update-pp.mjs';
 const data=()=>({mode:'provence',season:{id:38,label:'2026/2027'},count:2,generated_at:'2026-10-31T20:00:00Z',province:{},players:[
   {person_id:17, first_name:'Zoé',last_name:'Z',pp_base:125,pp_withdrawal:-15,pp_gained:5,pp_total:115,ic:89,rank:2},
   {person_id:18, first_name:'Anne',last_name:'A',pp_base:250,pp_withdrawal:-28,pp_gained:10,pp_total:232,ic:95,rank:1}
@@ -130,4 +130,36 @@ test('absence de MAJ publiée ou date incohérente : ne pas sauter', () => {
   for (const data of [{},lastPP('invalid'),lastPP('2026-11-29T20:00:00Z'),{generated_at:'2026-11-29T08:00:00Z'}]) {
     assert.equal(shouldSkipScheduledUpdate(data,'2026-11-29T19:00:00Z'),false);
   }
+});
+
+test('IV FFB : séries normales et hors quota, indépendantes de l’IC',()=>{
+ for (const [iv,series] of [[100,'1N'],[92,'1P'],[84,'1C'],[76,'1K'],[68,'1T'],[72,'1KH'],[60,'2PR'],[20,'NC']]){
+   assert.equal(extractSeries({iv:{iv},ic:77}),series);
+ }
+ assert.equal(extractSeries({iv:{series:'1K'},ic:100}),'1K');
+ assert.equal(extractSeries({iv:{ppSeason:15},ic:77}),null);
+ assert.equal(extractSeries({ic:100}),null);
+});
+test('la MAJ conserve les IV connus et enregistre uniquement les séries FFB identifiées',async()=>{
+ const h=html().replace('"ic":95','"ic":95,"series":"1C","series_season_id":38');
+ const res=await updateDocument(h,{api:{
+   currentSeason:async()=>({id:38}),
+   ranking:async pid=>pid===17?{iv:{ppSeason:8,iv:76}}:{iv:{ppSeason:2}}
+ }});
+ const rows=parseEmbedded(res.html).data.players;
+ assert.equal(rows.find(p=>p.person_id===17).series,'1K');
+ assert.equal(rows.find(p=>p.person_id===17).series_season_id,38);
+ assert.equal(rows.find(p=>p.person_id===18).series,'1C');
+});
+test('IV desktop et mobile : position, pictogramme, absence de classement fictif',async()=>{
+ const page=await readFile(new URL('../index.html',import.meta.url),'utf8');
+ const block=page.slice(page.indexOf('const ivSuits ='),page.indexOf('function fitMobileNames'));
+ const render=new Function('data',block+'; return ivBadge;')({season:{id:38}});
+ const badge=render({series:'1K',series_season_id:38});
+ assert.match(badge,/iv-badge iv-k/);
+ assert.match(badge,/1<svg/);
+ assert.equal(render({ic:77}),'');
+ assert.equal(render({series:'1K',series_season_id:37}),'');
+ assert.ok(page.includes('class="player-name">${shownName}</span>${ivBadge(r)}'));
+ assert.ok(page.includes('class="mobile-club" title="${esc(r.club_name)}">${esc(r.club_name)}</span>${ivBadge(r)}'));
 });

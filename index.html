@@ -119,6 +119,32 @@ td.ic-cell{text-align:center}
   .mobile-card-main{padding-left:9px;padding-right:9px}
   .mobile-score .total{font-size:18px}
 }
+
+/* IV : cartouches pastel, sans préfixe, pictogrammes SVG stables sur iOS. */
+.player-line{display:flex;align-items:center;gap:6px;min-width:0}
+.player-line .player-name{min-width:0}
+.iv-badge{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;gap:2px;white-space:nowrap;vertical-align:1px;padding:2px 6px;border-radius:4px;font-size:10.5px;font-weight:900;line-height:1.35;border:1px solid;min-width:28px}
+.iv-badge svg{width:10px;height:10px;display:block;flex:none;fill:currentColor}
+.iv-n{background:#eee8f8;color:#73539e;border-color:#d8cbea}
+.iv-p{background:#edf0f3;color:#202938;border-color:#d1d6dd}
+.iv-c{background:#fce8e8;color:#cd343b;border-color:#f3c6c6}
+.iv-k{background:#fff1d9;color:#b86506;border-color:#f5d6a8}
+.iv-t{background:#e5efff;color:#2768bd;border-color:#c2d8f5}
+.iv-other{background:#eef1f4;color:#526174;border-color:#d9dfe5}
+@media(max-width:760px){
+ .mobile-name{display:flex;align-items:center;gap:4px;white-space:nowrap;min-width:0}
+ .mobile-name-text{display:block;flex:0 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ .mobile-name-ic{flex:0 0 auto;margin-left:0;min-width:0;padding:2px 5px}
+ .mobile-club-line{display:flex;align-items:center;gap:5px;margin-top:3px;min-width:0}
+ .mobile-club-line .mobile-club{margin:0;min-width:0;flex:0 1 auto}
+ .mobile-club-line .iv-badge{padding:2px 5px}
+}
+@media(max-width:390px){
+ .mobile-primary{gap:6px}
+ .mobile-rank{flex-basis:23px}
+ .mobile-score{min-width:56px}
+ .mobile-card-main{padding-left:9px;padding-right:9px}
+}
 </style>
 </head>
 <body>
@@ -189,12 +215,43 @@ function compare(a,b){
  else result=(Number(av)||0)-(Number(bv)||0);
  return result*sortDir || baseComparator(a,b);
 }
+
+const ivSuits = {
+ P:'<path d="M12 2C9 6 3 10 3 15a5 5 0 0 0 9 3c-.2 2-1 3-2.5 4h5c-1.5-1-2.3-2-2.5-4a5 5 0 0 0 9-3c0-5-6-9-9-13Z"/>',
+ C:'<path d="M12 22 3.8 13.6C-2 7.7 6.2.4 12 7c5.8-6.6 14 0.7 8.2 6.6Z"/>',
+ K:'<path d="M12 1 21 12 12 23 3 12Z"/>',
+ T:'<path d="M12 2a5 5 0 0 1 4.4 7.4A5 5 0 1 1 13 18c.1 2 1 3 2 4H9c1-1 1.9-2 2-4a5 5 0 1 1-3.4-8.6A5 5 0 0 1 12 2Z"/>'
+};
+function ivBadge(r){
+ if(Number(r.series_season_id)!==Number(data.season.id))return '';
+ const series=String(r.series||'');
+ if(!/^(?:1[NPKCT]H?|[234](?:PR|[PKCT])H?|2MH|2H|3H|NC)$/.test(series))return '';
+ const match=series.match(/^([1-4])([PKCT])(H?)$/);
+ const color=match?match[2].toLowerCase():/^1N/.test(series)?'n':'other';
+ const label=match?match[1]+'<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">'+ivSuits[match[2]]+'</svg>'+match[3]:series;
+ return '<span class="iv-badge iv-'+color+'" title="Classement '+series+'" aria-label="Classement '+series+'">'+label+'</span>';
+}
+function fitMobileNames(){
+ document.querySelectorAll('.mobile-name-text').forEach(el=>{
+  el.style.fontSize='';
+  const normal=parseFloat(getComputedStyle(el).fontSize)||14;
+  for(let size=normal;size>10&&el.scrollWidth>el.clientWidth+1;){
+   size=Math.max(10,size-.5);el.style.fontSize=size+'px';
+  }
+ });
+}
+let fitFrame=0;
+function scheduleMobileFit(){
+ if(fitFrame)cancelAnimationFrame(fitFrame);
+ fitFrame=requestAnimationFrame(()=>{fitFrame=0;fitMobileNames();});
+}
+
 function rowHtml(r){
  const first=esc(r.first_name||''),last=esc(r.last_name||''),shownName=`${first}${first&&last?' ':''}<span class="last">${last}</span>`;
  const net=Number(r.pp_season)||0, gained=Number(r.pp_gained)||0;
  return `<tr>
  <td class="rank">${num(r.rank)}</td>
- <td class="player"><span class="player-name">${shownName}</span></td>
+ <td class="player"><span class="player-line"><span class="player-name">${shownName}</span>${ivBadge(r)}</span></td>
  <td class="club" title="${esc(r.club_name)}">${esc(r.club_name)}</td>
  <td class="ic-cell"><span class="ic ${icClass(Number(r.ic)||0)}">IC ${num(r.ic)}</span></td>
  <td class="num">${num(r.pp_base)}</td>
@@ -212,7 +269,7 @@ function mobileRowHtml(r){
   <div class="mobile-card-main">
    <span class="mobile-primary">
     <span class="mobile-rank">${num(r.rank)}.</span>
-    <span class="mobile-identity"><span class="mobile-name">${shownName} <span class="ic ${icClass(Number(r.ic)||0)} mobile-name-ic">IC ${num(r.ic)}</span></span><span class="mobile-club" title="${esc(r.club_name)}">${esc(r.club_name)}</span></span>
+    <span class="mobile-identity"><span class="mobile-name"><span class="mobile-name-text" title="${esc(displayName(r))}">${shownName}</span><span class="ic ${icClass(Number(r.ic)||0)} mobile-name-ic">IC ${num(r.ic)}</span></span><span class="mobile-club-line"><span class="mobile-club" title="${esc(r.club_name)}">${esc(r.club_name)}</span>${ivBadge(r)}</span></span>
     <span class="mobile-score"><strong class="total ${totalClass(r.pp_total)}">${num(r.pp_total)} <span class="mobile-score-unit">PP</span></strong></span>
    </span>
    <span class="mobile-secondary">
@@ -233,6 +290,7 @@ function render(){
  const mobile=window.matchMedia('(max-width:760px)').matches;
  document.querySelector('#ranking tbody').innerHTML=mobile?'':ordered.map(rowHtml).join('');
  document.querySelector('#mobileRanking').innerHTML=mobile?ordered.map(mobileRowHtml).join(''):'';
+ if(mobile)scheduleMobileFit();
  document.querySelector('#mobileCount').textContent=visible.length+' joueur'+(visible.length===1?'':'s');
  document.querySelector('#mobileSort').value=sortKey;
  const dirButton=document.querySelector('#mobileSortDir');
@@ -259,6 +317,8 @@ document.querySelector('#mobileSortDir').addEventListener('click',()=>{sortDir*=
 const mobileBreakpoint=window.matchMedia('(max-width:760px)');
 if(mobileBreakpoint.addEventListener)mobileBreakpoint.addEventListener('change',render);
 else mobileBreakpoint.addListener(render);
+window.addEventListener('resize',()=>{if(mobileBreakpoint.matches)scheduleMobileFit();});
+if(document.fonts && document.fonts.ready)document.fonts.ready.then(scheduleMobileFit);
 searchInput.addEventListener('input',()=>{clearSearch.hidden=!searchInput.value;render()});
 searchInput.addEventListener('keydown',e=>{if(e.key==='Escape'){searchInput.value='';clearSearch.hidden=true;render();}});
 clearSearch.addEventListener('click',()=>{searchInput.value='';clearSearch.hidden=true;render();searchInput.focus();});

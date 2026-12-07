@@ -188,3 +188,22 @@ test('Double rang : critère puis général, indépendant de la recherche et du 
  assert.ok(page.includes('ordered.map(r=>rowHtml(r,ranks))'));
  assert.ok(page.includes('ordered.map(r=>mobileRowHtml(r,ranks))'));
 });
+
+test('Peak PP : classement de carrière, zéro valide, données absentes en dernier',async()=>{
+ const page=await readFile(new URL('../index.html',import.meta.url),'utf8');
+ const block=page.slice(page.indexOf('const baseComparator='),page.indexOf('const ivSuits ='));
+ const {criterionRanks,rankHtml,compareBy,knownPeak}=new Function('collator','displayName','num','esc','sortKey','sortDir',block+';return {criterionRanks,rankHtml,compareBy,knownPeak};')(new Intl.Collator('fr'),r=>r.first_name,String,String,'peak_pp',-1);
+ const rows=[{person_id:1,rank:1,pp_total:1000,peak_pp:1000,first_name:'A'},{person_id:2,rank:2,pp_total:900,peak_pp:2000,first_name:'B'},{person_id:3,rank:3,pp_total:0,peak_pp:0,first_name:'C'},{person_id:4,rank:4,peak_pp:null,first_name:'D'}];
+ const ranks=criterionRanks(rows,'peak_pp');
+ assert.deepEqual([...ranks.entries()],[[2,1],[1,2],[3,3]]);
+ assert.match(rankHtml(rows[1],ranks,'peak_pp'),/rank-criterion">1<\/span><span class="rank-general">\(2\)/);
+ assert.ok(knownPeak(rows[2]));
+ assert.ok(!knownPeak(rows[3]));
+ assert.equal(compareBy(rows[3],rows[2],'peak_pp',1),1);
+ assert.equal(compareBy(rows[3],rows[2],'peak_pp',-1),1);
+ assert.ok(page.includes('data-key="peak_pp"'));
+ assert.ok(page.includes('value="peak_pp"'));
+ assert.ok(page.includes("!['rank','ic','pp_gained','peak_pp'].includes(sortKey)"));
+ assert.ok(page.includes('class="peak-cell"'));
+ assert.ok(page.includes('class="mobile-peak"'));
+});

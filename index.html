@@ -170,7 +170,7 @@ td.peak-cell{border-left:1px solid #e9eef3;text-align:center;color:#718398;font-
  .mobile-secondary .mobile-gained{text-align:center}
 }
 
-/* Même repère que dans le KOTP intégral : record atteint à la fin de la saison précédente. */
+/* Record de carrière atteint à la fin de la saison précédente ou au total actuel. */
 .peak-anchor{position:relative;display:inline-block;white-space:nowrap}
 .peak-best-star{position:absolute;left:100%;top:50%;transform:translateY(-50%);margin-left:3px;color:#c58b12;font-size:11px;line-height:1;font-weight:normal}
 @media(max-width:760px){
@@ -246,10 +246,10 @@ function knownPeak(r){return r.peak_pp!==null&&r.peak_pp!==undefined&&r.peak_pp!
 function isAtCareerPeak(r,seasonId){
  const through=Number(r.peak_pp_history_through_season_id)||0;
  const sid=Number(seasonId)||0;
- return r.peak_pp_history_complete===true&&(!sid||!through||through>=sid)&&knownPeak(r)&&r.pp_base!==null&&r.pp_base!==undefined&&r.pp_base!==''&&Number.isFinite(Number(r.pp_base))&&Number(r.peak_pp)===Number(r.pp_base);
+ return r.peak_pp_history_complete===true&&(!sid||!through||through>=sid)&&knownPeak(r)&&[r.pp_base,r.pp_total].some(v=>v!==null&&v!==undefined&&v!==''&&Number.isFinite(Number(v))&&Number(r.peak_pp)===Number(v));
 }
 function peakHtml(r,seasonId){
- const star=isAtCareerPeak(r,seasonId)?'<span class="peak-best-star" title="Peak carrière = PP Base : record atteint à la fin de la saison précédente" aria-label="Record atteint à la fin de la saison précédente">★</span>':'';
+ const star=isAtCareerPeak(r,seasonId)?'<span class="peak-best-star" title="Record de carrière atteint en fin de saison précédente ou au total actuel" aria-label="Record de carrière atteint en fin de saison précédente ou au total actuel">★</span>':'';
  return '<span class="peak-anchor">'+(knownPeak(r)?num(r.peak_pp):'—')+star+'</span>';
 }
 function compareBy(a,b,key,dir){

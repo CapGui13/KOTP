@@ -208,7 +208,7 @@ test('Peak PP : classement de carrière, zéro valide, données absentes en dern
  assert.ok(page.includes('class="mobile-peak"'));
 });
 
-test('Étoile Peak PP : égalité avec PP Base et historique carrière vérifié',async()=>{
+test('Étoile Peak PP : égalité avec PP Base ou PP Total et historique carrière vérifié',async()=>{
  const page=await readFile(new URL('../index.html',import.meta.url),'utf8');
  const block=page.slice(page.indexOf('const baseComparator='),page.indexOf('const ivSuits ='));
  const {isAtCareerPeak,peakHtml}=new Function('collator','displayName','num','esc','sortKey','sortDir',block+';return {isAtCareerPeak,peakHtml};')(new Intl.Collator('fr'),r=>r.first_name,String,String,'peak_pp',-1);
@@ -217,6 +217,11 @@ test('Étoile Peak PP : égalité avec PP Base et historique carrière vérifié
  assert.ok(!isAtCareerPeak(r,39));
  assert.ok(!isAtCareerPeak({...r,peak_pp_history_complete:false},38));
  assert.ok(!isAtCareerPeak({...r,pp_base:99},38));
+ assert.ok(isAtCareerPeak({...r,pp_base:99,pp_total:100},38));
+ assert.ok(isAtCareerPeak({...r,pp_total:75},38));
+ assert.ok(!isAtCareerPeak({...r,pp_base:99,pp_total:98},38));
+ assert.ok(!isAtCareerPeak({...r,pp_base:null,pp_total:null,peak_pp:0},38));
+ assert.match(peakHtml({...r,pp_base:99,pp_total:100},38),/peak-best-star.*★/);
  assert.ok(!isAtCareerPeak({...r,pp_base:null,peak_pp:0},38));
  assert.ok(isAtCareerPeak({...r,pp_base:0,peak_pp:0},38));
  assert.match(peakHtml(r,38),/peak-best-star.*★/);

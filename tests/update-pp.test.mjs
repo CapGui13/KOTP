@@ -62,7 +62,7 @@ test('la page publique reste en lecture seule, sans clé ni connexion',async()=>
 });
 
 test('licence renouvelée en saison courante : le joueur redevient visible',async()=>{
- const h=html().replace('"pp_total":115','"pp_total":115,"license_status":"non_renewed"');
+ const h=html().replace('"license_status":"active"','"license_status":"non_renewed"');
  const res=await updateDocument(h,{api:{
    currentSeason:async()=>({id:38}),
    ranking:async()=>({iv:{ppSeason:4}}),
@@ -72,7 +72,7 @@ test('licence renouvelée en saison courante : le joueur redevient visible',asyn
  assert.equal(players[0].license_status,'active');
 });
 test('licence non renouvelée et statut FFB ambigu : rester masqué',async()=>{
- const h=html().replace('"pp_total":115','"pp_total":115,"license_status":"non_renewed"');
+ const h=html().replace('"license_status":"active"','"license_status":"non_renewed"');
  const res=await updateDocument(h,{api:{
    currentSeason:async()=>({id:38}),
    ranking:async()=>({iv:{ppSeason:4}}),
@@ -82,7 +82,7 @@ test('licence non renouvelée et statut FFB ambigu : rester masqué',async()=>{
  assert.equal(renewedForSeason([{seasonId:38}],38),false);
 });
 test('erreur de consultation de licence : statut masqué conservé',async()=>{
- const h=html().replace('"pp_total":115','"pp_total":115,"license_status":"non_renewed"');
+ const h=html().replace('"license_status":"active"','"license_status":"non_renewed"');
  const res=await updateDocument(h,{api:{
    currentSeason:async()=>({id:38}),
    ranking:async()=>({iv:{ppSeason:4}}),
@@ -142,7 +142,7 @@ test('IV FFB : séries normales et hors quota, indépendantes de l’IC',()=>{
  assert.equal(extractSeries({ic:100}),null);
 });
 test('la MAJ conserve les IV connus et enregistre uniquement les séries FFB identifiées',async()=>{
- const h=html().replace('"ic":95','"ic":95,"series":"1C","series_season_id":38');
+ const h=html();
  const res=await updateDocument(h,{api:{
    currentSeason:async()=>({id:38}),
    ranking:async pid=>pid===17?{iv:{ppSeason:8,iv:76}}:{iv:{ppSeason:2}}

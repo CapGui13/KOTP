@@ -145,6 +145,18 @@ td.ic-cell{text-align:center}
  .mobile-score{min-width:56px}
  .mobile-card-main{padding-left:9px;padding-right:9px}
 }
+
+/* Le rang secondaire ne dépend ni de la recherche ni du sens du tri. */
+.rank-pair{display:inline-flex;align-items:baseline;justify-content:center;gap:4px;white-space:nowrap;line-height:1.15}
+.rank-criterion{color:#315a7c;font-weight:850}
+.rank-general{color:#7d8c9a;font-size:10px;font-weight:650}
+#ranking.dual-ranks col:first-child{width:78px!important}
+#ranking.dual-ranks td.rank{padding-left:4px;padding-right:4px}
+@media(max-width:760px){
+ .mobile-ranking.dual-ranks .mobile-rank{flex-basis:60px;font-size:13px}
+ .mobile-ranking.dual-ranks .rank-pair{gap:3px}
+ .mobile-ranking.dual-ranks .rank-general{font-size:10px}
+}
 </style>
 </head>
 <body>
@@ -208,12 +220,28 @@ const icClass = ic => ic >= 100?'ic100':ic >= 95?'ic95':ic >= 89?'ic89':ic >= 83
 const totalClass = total => total === null || total === undefined?'total-grey':Number(total)>=2000?'total-violet':Number(total)>=1000?'total-red':Number(total)>=500?'total-blue':Number(total)>=250?'total-green':Number(total)>=125?'total-yellow':'total-grey';
 const baseComparator=(a,b)=> (Number(b.pp_total)||0)-(Number(a.pp_total)||0) || (Number(b.pp_base)||0)-(Number(a.pp_base)||0) || collator.compare(displayName(a),displayName(b));
 function field(r,key){return key==='display_name'?displayName(r):r[key]}
-function compare(a,b){
- const av=field(a,sortKey),bv=field(b,sortKey);
+function compareBy(a,b,key,dir){
+ const av=field(a,key),bv=field(b,key);
  let result;
- if(['display_name','club_name'].includes(sortKey))result=collator.compare(String(av??''),String(bv??''));
+ if(['display_name','club_name'].includes(key))result=collator.compare(String(av??''),String(bv??''));
  else result=(Number(av)||0)-(Number(bv)||0);
- return result*sortDir || baseComparator(a,b);
+ return result*dir || baseComparator(a,b);
+}
+function compare(a,b){return compareBy(a,b,sortKey,sortDir);}
+function usesDualRanks(key){return !['rank','pp_total'].includes(key);}
+function criterionRanks(rows,key){
+ if(!usesDualRanks(key))return new Map();
+ const dir=['display_name','club_name'].includes(key)?1:-1;
+ return new Map([...rows].sort((a,b)=>compareBy(a,b,key,dir)).map((r,i)=>[Number(r.person_id),i+1]));
+}
+const criterionLabels={ic:'IC',pp_base:'PP Base',pp_season:'Bilan net',pp_gained:'PP gagnés',display_name:'Nom',club_name:'Club'};
+function rankHtml(r,ranks,key,mobile=false){
+ const general=num(r.rank);
+ if(!usesDualRanks(key))return general+(mobile?'.':'');
+ const position=ranks.get(Number(r.person_id));
+ if(position==null)return general+(mobile?'.':'');
+ const label=criterionLabels[key]||key;
+ return '<span class="rank-pair" title="Rang '+esc(label)+' : '+num(position)+' — Rang général : '+general+'" aria-label="Rang '+esc(label)+' '+num(position)+', rang général '+general+'"><span class="rank-criterion">'+num(position)+'</span><span class="rank-general">('+general+')</span></span>';
 }
 
 const ivSuits = {
@@ -246,11 +274,11 @@ function scheduleMobileFit(){
  fitFrame=requestAnimationFrame(()=>{fitFrame=0;fitMobileNames();});
 }
 
-function rowHtml(r){
+function rowHtml(r,ranks){
  const first=esc(r.first_name||''),last=esc(r.last_name||''),shownName=`${first}${first&&last?' ':''}<span class="last">${last}</span>`;
  const net=Number(r.pp_season)||0, gained=Number(r.pp_gained)||0;
  return `<tr>
- <td class="rank">${num(r.rank)}</td>
+ <td class="rank">${rankHtml(r,ranks,sortKey)}</td>
  <td class="player"><span class="player-line"><span class="player-name">${shownName}</span>${ivBadge(r)}</span></td>
  <td class="club" title="${esc(r.club_name)}">${esc(r.club_name)}</td>
  <td class="ic-cell"><span class="ic ${icClass(Number(r.ic)||0)}">IC ${num(r.ic)}</span></td>
@@ -261,14 +289,14 @@ function rowHtml(r){
  </tr>`;
 }
 
-function mobileRowHtml(r){
+function mobileRowHtml(r,ranks){
  const first=esc(r.first_name||''),last=esc(r.last_name||'');
  const shownName=`${first}${first&&last?' ':''}<span class="last">${last}</span>`;
  const gained=Number(r.pp_gained)||0;
  return `<div class="mobile-player">
   <div class="mobile-card-main">
    <span class="mobile-primary">
-    <span class="mobile-rank">${num(r.rank)}.</span>
+    <span class="mobile-rank">${rankHtml(r,ranks,sortKey,true)}</span>
     <span class="mobile-identity"><span class="mobile-name"><span class="mobile-name-text" title="${esc(displayName(r))}">${shownName}</span><span class="ic ${icClass(Number(r.ic)||0)} mobile-name-ic">IC ${num(r.ic)}</span></span><span class="mobile-club-line"><span class="mobile-club" title="${esc(r.club_name)}">${esc(r.club_name)}</span>${ivBadge(r)}</span></span>
     <span class="mobile-score"><strong class="total ${totalClass(r.pp_total)}">${num(r.pp_total)} <span class="mobile-score-unit">PP</span></strong></span>
    </span>
@@ -288,8 +316,12 @@ function render(){
  }):list;
  const ordered=[...visible].sort(compare);
  const mobile=window.matchMedia('(max-width:760px)').matches;
- document.querySelector('#ranking tbody').innerHTML=mobile?'':ordered.map(rowHtml).join('');
- document.querySelector('#mobileRanking').innerHTML=mobile?ordered.map(mobileRowHtml).join(''):'';
+ const ranks=criterionRanks(list,sortKey),dual=usesDualRanks(sortKey);
+ document.querySelector('#ranking').classList.toggle('dual-ranks',dual);
+ document.querySelector('#mobileRanking').classList.toggle('dual-ranks',dual);
+ document.querySelector('thead th[data-key="rank"]').title=dual?'Rang selon le critère choisi (rang général) — cliquer pour trier par rang général':'Rang général';
+ document.querySelector('#ranking tbody').innerHTML=mobile?'':ordered.map(r=>rowHtml(r,ranks)).join('');
+ document.querySelector('#mobileRanking').innerHTML=mobile?ordered.map(r=>mobileRowHtml(r,ranks)).join(''):'';
  if(mobile)scheduleMobileFit();
  document.querySelector('#mobileCount').textContent=visible.length+' joueur'+(visible.length===1?'':'s');
  document.querySelector('#mobileSort').value=sortKey;

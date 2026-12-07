@@ -171,3 +171,20 @@ test('IV officiel : honoraires à zéro PP admis, non-première série et non-re
 test('filtre public IV officiel sans minimum de PP',async()=>{
  const page=await readFile(new URL('../index.html',import.meta.url),'utf8');const d=parseEmbedded(page).data;const line=page.split('\n').find(l=>l.startsWith('const list = data.players.filter('));const list=new Function('data','clubNames',line+';return list;')(d,new Map());assert.equal(list.length,d.players.filter(p=>p.license_status==='active'&&Number(p.series_season_id)===Number(d.season.id)&&/^1[NPKCT]H?$/.test(p.series)).length);assert.ok(list.some(p=>p.pp_base===0));assert.ok(list.every(p=>/^1[NPKCT]H?$/.test(p.series)));assert.ok(!list.some(p=>p.license_status!=='active'));
 });
+
+test('Double rang : critère puis général, indépendant de la recherche et du sens du tri',async()=>{
+ const page=await readFile(new URL('../index.html',import.meta.url),'utf8');
+ const block=page.slice(page.indexOf('const baseComparator='),page.indexOf('const ivSuits ='));
+ const {criterionRanks,rankHtml,compareBy}=new Function('collator','displayName','num','esc','sortKey','sortDir',block+';return {criterionRanks,rankHtml,compareBy};')(new Intl.Collator('fr'),r=>r.first_name,String,String,'pp_gained',1);
+ const rows=[{person_id:1,rank:1,pp_total:1000,pp_base:900,pp_gained:8,first_name:'A'},{person_id:2,rank:2,pp_total:950,pp_base:800,pp_gained:40,first_name:'B'},{person_id:3,rank:3,pp_total:900,pp_base:700,pp_gained:40,first_name:'C'}];
+ const ranks=criterionRanks(rows,'pp_gained');
+ assert.deepEqual([...ranks.entries()],[[2,1],[3,2],[1,3]]);
+ assert.match(rankHtml(rows[1],ranks,'pp_gained'),/rank-criterion">1<\/span><span class="rank-general">\(2\)/);
+ assert.match(rankHtml(rows[1],ranks,'pp_gained',true),/rank-general">\(2\)/);
+ assert.equal(rankHtml(rows[1],ranks,'pp_total'),'2');
+ assert.equal(rankHtml(rows[1],ranks,'rank',true),'2.');
+ assert.ok(compareBy(rows[0],rows[1],'pp_gained',1)<0);
+ assert.ok(page.includes('criterionRanks(list,sortKey)'));
+ assert.ok(page.includes('ordered.map(r=>rowHtml(r,ranks))'));
+ assert.ok(page.includes('ordered.map(r=>mobileRowHtml(r,ranks))'));
+});

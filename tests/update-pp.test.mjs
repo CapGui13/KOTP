@@ -3,8 +3,8 @@ import test from 'node:test';
 import {readFile} from 'node:fs/promises';
 import { parseEmbedded, serializeEmbedded, applyGains, updateDocument, makeFfbClient, renewedForSeason, shouldSkipScheduledUpdate, extractSeries } from '../scripts/update-pp.mjs';
 const data=()=>({mode:'provence',season:{id:38,label:'2026/2027'},count:2,generated_at:'2026-10-31T20:00:00Z',province:{},players:[
-  {person_id:17, first_name:'Zoé',last_name:'Z',pp_base:125,pp_withdrawal:-15,pp_gained:5,pp_total:115,ic:89,rank:2},
-  {person_id:18, first_name:'Anne',last_name:'A',pp_base:250,pp_withdrawal:-28,pp_gained:10,pp_total:232,ic:95,rank:1}
+  {person_id:17, first_name:'Zoé',last_name:'Z',pp_base:125,pp_withdrawal:-15,pp_gained:5,pp_total:115,ic:89,rank:2,license_status:'active',series:'1T',series_season_id:38},
+  {person_id:18, first_name:'Anne',last_name:'A',pp_base:250,pp_withdrawal:-28,pp_gained:10,pp_total:232,ic:95,rank:1,license_status:'active',series:'1C',series_season_id:38}
 ]});
 const html=()=>`<!doctype html><script>\n/*__RANKING_STALKING_DATA_START__*/\nconst EMBEDDED_DATA=${JSON.stringify(data())};\n/*__RANKING_STALKING_DATA_END__*/\n</script>`;
 test('lecture du snapshot du HTML',()=>{assert.equal(parseEmbedded(html()).data.count,2)});
@@ -54,7 +54,8 @@ test('la connexion échoue sans clé Firebase injectée par le workflow',async()
 test('la page publique reste en lecture seule, sans clé ni connexion',async()=>{
  const html=await readFile(new URL('../index.html',import.meta.url),'utf8');
  const data=parseEmbedded(html).data;
- assert.equal(data.players.length,342);
+ assert.equal(data.players.length,data.count);
+ assert.ok(data.players.some(p=>p.pp_base===0 && p.license_status==='active' && /^1[NPKCT]H$/.test(p.series)));
  assert.equal(/AIza[0-9A-Za-z_-]{25,}/.test(html),false);
  assert.equal(html.includes('identitytoolkit.googleapis.com'),false);
  assert.equal(html.includes('loginModal'),false);
@@ -162,4 +163,11 @@ test('IV desktop et mobile : position, pictogramme, absence de classement fictif
  assert.equal(render({series:'1K',series_season_id:37}),'');
  assert.ok(page.includes('class="player-name">${shownName}</span>${ivBadge(r)}'));
  assert.ok(page.includes('class="mobile-club" title="${esc(r.club_name)}">${esc(r.club_name)}</span>${ivBadge(r)}'));
+});
+
+test('IV officiel : honoraires à zéro PP admis, non-première série et non-renouvelés masqués',()=>{
+ const d=data();d.players[0].pp_base=0;d.players[0].pp_withdrawal=0;d.players[0].series='1TH';d.players[1].series='2PR';applyGains(d,new Map([[17,0],[18,10]]));assert.equal(d.players[0].rank,1);assert.equal(d.players[1].rank,null);d.players[0].license_status='non_renewed';applyGains(d,new Map([[17,0],[18,10]]));assert.equal(d.players[0].rank,null);
+});
+test('filtre public IV officiel sans minimum de PP',async()=>{
+ const page=await readFile(new URL('../index.html',import.meta.url),'utf8');const d=parseEmbedded(page).data;const line=page.split('\n').find(l=>l.startsWith('const list = data.players.filter('));const list=new Function('data','clubNames',line+';return list;')(d,new Map());assert.equal(list.length,d.players.filter(p=>p.license_status==='active'&&Number(p.series_season_id)===Number(d.season.id)&&/^1[NPKCT]H?$/.test(p.series)).length);assert.ok(list.some(p=>p.pp_base===0));assert.ok(list.every(p=>/^1[NPKCT]H?$/.test(p.series)));assert.ok(!list.some(p=>p.license_status!=='active'));
 });

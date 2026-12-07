@@ -42,7 +42,7 @@ function validate(data) {
   const ids = new Set();
   for (const r of data.players) {
     if (!Number.isSafeInteger(Number(r.person_id)) || Number(r.person_id) <= 0 || ids.has(Number(r.person_id))) throw new Error('Identifiant joueur absent ou en double');
-    if (!Number.isInteger(int(r.pp_base)) || int(r.pp_base) < 125 || int(r.pp_withdrawal) === null) throw new Error('PP Base ou abattement non valide');
+    if (!Number.isInteger(int(r.pp_base)) || int(r.pp_base) < 0 || int(r.pp_withdrawal) === null) throw new Error('PP Base ou abattement non valide');
     ids.add(Number(r.person_id));
   }
   if (data.count && Number(data.count) !== data.players.length) throw new Error('Compteur / joueurs incohérents');
@@ -193,11 +193,13 @@ export function applyGains(data, gains, now = new Date().toISOString()) {
   let visibleRank = 0;
   ranked.forEach(row => {
     // Un non-renouvelé reste dans l'archive mais ne prend aucune place au classement.
-    row.rank = row.license_status === 'non_renewed' ? null : ++visibleRank;
+    row.rank = row.license_status === 'active' && Number(row.series_season_id) === sid && /^1[NPKCT]H?$/.test(String(row.series || '')) ? ++visibleRank : null;
   });
   data.count = data.players.length;
   data.generated_at = now; data.state_updated_at = now;
   data.province = data.province || {};
+  data.province.active_count = visibleRank;
+  data.province.non_renewed_count = data.players.filter(p => p.license_status === 'non_renewed').length;
   data.province.last_pp_update_at = now;
   data.province.last_failed_pp_ids = [];
   data.province.last_update_scope = { type: 'pp-global', players: data.players.length, at: now };

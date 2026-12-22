@@ -171,12 +171,20 @@ function updateHistory(row, sid, base, withdrawal, gained, total) {
   }
 }
 
+// IV : taux de 25 % à 35 %, progressif entre 1000 et 5000 PP.
+// Calcul entier pour éviter les erreurs d'arrondi flottant aux seuils.
+export function ivWithdrawal(base) {
+  if (!Number.isSafeInteger(base) || base < 0) throw new Error('PP Base invalide');
+  return -Math.floor(base * Math.min(14000, Math.max(10000, base + 9000)) / 40000) || 0;
+}
+
 export function applyGains(data, gains, now = new Date().toISOString()) {
   validate(data);
   if (!(gains instanceof Map) || gains.size !== data.players.length) throw new Error('MAJ incomplète, publication refusée');
   const sid = Number(data.season.id);
   for (const r of data.players) {
-    const base = int(r.pp_base), withdrawal = int(r.pp_withdrawal);
+    const base = int(r.pp_base), withdrawal = ivWithdrawal(base);
+    r.pp_withdrawal = withdrawal;
     const gained = int(gains.get(Number(r.person_id)));
     if (gained === null) throw new Error('PP de saison absents/incohérents pour un joueur');
     const total = base + withdrawal + gained;
@@ -273,16 +281,16 @@ export async function updateDocument(html, options) {
       const rank = await api.ranking(pid, Number(season.id));
       const gained = int(rank?.iv?.ppSeason);
       if (gained === null) throw new Error(`PP de saison invalides/indisponibles : personne ${pid}`);
-      if (gained < 0) {
+      if (gained < 0 || int(rank?.iv?.ppTotal) !== null) {
         // La FFB peut publier un ajustement négatif. Ne l'accepter que si
         // son total officiel confirme la somme base + abattement + saison.
         const joueur = data.players.find(p => Number(p.person_id) === pid);
-        const expectedTotal = Number(joueur.pp_base) + Number(joueur.pp_withdrawal) + gained;
+        const expectedTotal = Number(joueur.pp_base) + ivWithdrawal(Number(joueur.pp_base)) + gained;
         const ffbTotal = int(rank?.iv?.ppTotal);
         if (!Number.isSafeInteger(expectedTotal) || expectedTotal < 0 || ffbTotal !== expectedTotal) {
-          throw new Error(`PP saison négatifs non confirmés par le total FFB : personne ${pid}`);
+          throw new Error(`PP saison négatifs ou total non confirmés par le total FFB : personne ${pid}`);
         }
-        console.log(`PP saison négatifs confirmés FFB : personne ${pid}, ${gained} PP`);
+        if (gained < 0) console.log(`PP saison négatifs confirmés FFB : personne ${pid}, ${gained} PP`);
       }
       gains.set(pid, gained);
       const series = extractSeries(rank?.data ?? rank);

@@ -126,6 +126,8 @@ td.ic-cell{text-align:center}
 .player-line .player-name{min-width:0}
 .iv-badge{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;gap:2px;white-space:nowrap;vertical-align:1px;padding:2px 6px;border-radius:4px;font-size:10.5px;font-weight:900;line-height:1.35;border:1px solid;min-width:28px}
 .iv-badge svg{width:10px;height:10px;display:block;flex:none;fill:currentColor}
+.updated-today{display:inline-flex;flex:0 0 auto;align-items:center;color:#21775f;line-height:1}
+.updated-today svg{width:12px;height:12px;display:block}
 .iv-n{background:#eee8f8;color:#73539e;border-color:#d8cbea}
 .iv-p{background:#edf0f3;color:#202938;border-color:#d1d6dd}
 .iv-c{background:#fce8e8;color:#cd343b;border-color:#f3c6c6}
@@ -294,6 +296,33 @@ function ivBadge(r){
  return '<span class="iv-badge iv-'+color+'" title="Classement '+series+'" aria-label="Classement '+series+'">'+label+'</span>';
 }
 let historyLinksEnabled=false;
+// Journal des vérifications individuelles, séparé du snapshot PP et persistant hors connexion.
+// Après un lot manuel, ajouter uniquement les IDs contrôlés à la date Europe/Paris réelle, avec la MAJ globale de référence.
+// 22 décembre : 69 relevés PP (PR #3) et licence régularisée (PR #5).
+const verifiedByDay=Object.freeze({
+ '2026-12-22':{season:38,globalAt:'2026-12-07T17:53:50.062Z',pp:[392,1838,2318,3652,3941,4402,5404,7032,7033,7280,7439,7748,7909,8003,8389,9346,10483,10488,11060,15501,15535,15536,15727,15733,16195,16710,17347,18972,19137,19195,19213,19225,19316,19372,19397,19446,19485,19818,22059,27361,30648,30855,30918,35134,36625,37548,38922,42566,43053,50918,57919,73576,76742,78555,88594,114173,114509,114703,115461,125199,125203,127871,130921,131715,131785,152815,165183,189957,222888],license:[168650]}
+});
+function verificationStatus(r){
+ const id=Number(r.person_id),season=Number(data.season.id);
+ if(!Number.isSafeInteger(id)||id<=0||r.license_status!=='active'||Number(r.series_season_id)!==season||!/^(?:1[NPKCT]H?|[234](?:PR|[PKCT])H?|2MH|2H|3H|NC)$/.test(String(r.series||'')))return null;
+ const baseline=Date.parse(data.province?.last_pp_update_at);
+ if(!Number.isFinite(baseline))return null;
+ for(const day of Object.keys(verifiedByDay).sort().reverse()){
+  const entry=verifiedByDay[day];
+  if(Number(entry.season)!==season||Date.parse(entry.globalAt)!==baseline)continue;
+  if(entry.pp.includes(id))return {day,kind:'pp'};
+  if(entry.license.includes(id))return {day,kind:'license'};
+ }
+ return null;
+}
+function verificationMarker(r){
+ if(!historyLinksEnabled)return '';
+ const verified=verificationStatus(r);
+ if(!verified)return '';
+ const [year,month,day]=verified.day.split('-');
+ const label=(verified.kind==='license'?'Licence et fiche vérifiées le ':'PP vérifiés le ')+day+'/'+month+'/'+year;
+ return '<span class="updated-today" role="img" aria-label="'+label+'" title="'+label+'"><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M3 8l3 3 7-7" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg></span>';
+}
 function historyName(r,shownName){
  const id=String(r.person_id??'');
  if(!historyLinksEnabled || !/^[1-9][0-9]*$/.test(id))return shownName;
@@ -304,7 +333,7 @@ function rowHtml(r,ranks){
  const net=Number(r.pp_season)||0, gained=Number(r.pp_gained)||0;
  return `<tr>
  <td class="rank">${rankHtml(r,ranks,sortKey)}</td>
- <td class="player"><span class="player-line"><span class="player-name">${historyName(r,shownName)}</span>${ivBadge(r)}</span></td>
+ <td class="player"><span class="player-line"><span class="player-name">${historyName(r,shownName)}</span>${ivBadge(r)}${verificationMarker(r)}</span></td>
  <td class="club" title="${esc(r.club_name)}">${esc(r.club_name)}</td>
  <td class="ic-cell"><span class="ic ${icClass(Number(r.ic)||0)}">IC ${num(r.ic)}</span></td>
  <td class="num">${num(r.pp_base)}</td>
@@ -323,7 +352,7 @@ function mobileRowHtml(r,ranks){
   <div class="mobile-card-main">
    <span class="mobile-primary">
     <span class="mobile-rank">${rankHtml(r,ranks,sortKey,true)}</span>
-    <span class="mobile-identity"><span class="mobile-name"><span class="mobile-name-text" title="${esc(displayName(r))}">${historyName(r,shownName)}</span><span class="ic ${icClass(Number(r.ic)||0)} mobile-name-ic">IC ${num(r.ic)}</span></span><span class="mobile-club-line"><span class="mobile-club" title="${esc(r.club_name)}">${esc(r.club_name)}</span>${ivBadge(r)}</span></span>
+    <span class="mobile-identity"><span class="mobile-name"><span class="mobile-name-text" title="${esc(displayName(r))}">${historyName(r,shownName)}</span><span class="ic ${icClass(Number(r.ic)||0)} mobile-name-ic">IC ${num(r.ic)}</span></span><span class="mobile-club-line"><span class="mobile-club" title="${esc(r.club_name)}">${esc(r.club_name)}</span>${ivBadge(r)}${verificationMarker(r)}</span></span>
     <span class="mobile-score"><strong class="total ${totalClass(r.pp_total)}">${num(r.pp_total)} <span class="mobile-score-unit">PP</span></strong></span>
    </span>
    <span class="mobile-secondary">

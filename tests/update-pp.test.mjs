@@ -293,3 +293,46 @@ test('Le cache de navigation ne masque pas une réponse réseau valide',async()=
  response={ok:false,status:404};assert.equal(await navigate(),response);
  fail=true;assert.equal(await navigate(),saved);
 });
+
+test('Coche admin : journal persistant entre deux MAJ globales',async()=>{
+ const page=await readFile(new URL('../index.html',import.meta.url),'utf8');
+ const d=parseEmbedded(page).data;
+ const block=page.slice(page.indexOf('const ivSuits ='),page.indexOf('function render(){'));
+ const make=snapshot=>new Function('data','num','esc','seasonFmt','icClass','totalClass','rankHtml','displayName','peakHtml','sortKey',block+';return {verificationStatus,verificationMarker,row(r,admin,mobile){historyLinksEnabled=admin;return (mobile?mobileRowHtml:rowHtml)(r,new Map())},admin(v){historyLinksEnabled=v}};')(snapshot,String,String,String,()=>'',()=>'',r=>String(r.rank),r=>r.first_name+' '+r.last_name,()=>'', 'rank');
+ const ids=[392,1838,2318,3652,3941,4402,5404,7032,7033,7280,7439,7748,7909,8003,8389,9346,10483,10488,11060,15501,15535,15536,15727,15733,16195,16710,17347,18972,19137,19195,19213,19225,19316,19372,19397,19446,19485,19818,22059,27361,30648,30855,30918,35134,36625,37548,38922,42566,43053,50918,57919,73576,76742,78555,88594,114173,114509,114703,115461,125199,125203,127871,130921,131715,131785,152815,165183,189957,222888];
+ assert.equal(new Set(ids).size,69);
+ const reference='2026-12-07T17:53:50.062Z';
+ const historical={...structuredClone(d),season:{id:38},province:{last_pp_update_at:reference},players:[...ids,168650,1].map(id=>({person_id:id,first_name:'Prénom',last_name:'Nom',rank:1,license_status:'active',series:'1N',series_season_id:38,club_name:'Club',ic:90,pp_base:100,pp_withdrawal:-25,pp_gained:5,pp_total:80,pp_season:-20}))};
+ const ui=make(historical);
+ const pp=historical.players.filter(p=>ui.verificationStatus(p)?.kind==='pp');
+ const licenses=historical.players.filter(p=>ui.verificationStatus(p)?.kind==='license');
+ assert.deepEqual(pp.map(p=>p.person_id),ids);
+ assert.deepEqual(licenses.map(p=>p.person_id),[168650]);
+ assert.deepEqual(ui.verificationStatus(pp[0]),{day:'2026-12-22',kind:'pp'});
+ assert.equal(ui.verificationStatus({...pp[0],series:'2P'}).kind,'pp');
+ assert.equal(ui.verificationStatus({...pp[0],series:'invalid'}),null);
+ assert.equal(ui.verificationStatus({...pp[0],series_season_id:37}),null);
+ assert.equal(ui.verificationStatus({...pp[0],license_status:'not_renewed'}),null);
+ ui.admin(true);
+ assert.equal(historical.players.filter(p=>ui.verificationMarker(p)).length,70);
+ ui.admin(false);
+ assert.equal(historical.players.filter(p=>ui.verificationMarker(p)).length,0);
+ for(const mobile of [false,true]){
+  assert.match(ui.row(pp[0],true,mobile),/iv-badge[^]*?<\/span><span class="updated-today" role="img" aria-label="PP vérifiés le 22\/12\/2026"/);
+  assert.match(ui.row(licenses[0],true,mobile),/aria-label="Licence et fiche vérifiées le 22\/12\/2026"/);
+  assert.doesNotMatch(ui.row(pp[0],false,mobile),/class="updated-today"/);
+  assert.doesNotMatch(ui.row(historical.players.at(-1),true,mobile),/class="updated-today"/);
+ }
+ const actualUi=make(d);
+ const eligible=p=>p.license_status==='active'&&Number(p.series_season_id)===Number(d.season.id)&&/^(?:1[NPKCT]H?|[234](?:PR|[PKCT])H?|2MH|2H|3H|NC)$/.test(String(p.series||''));
+ if(Number(d.season.id)===38&&Date.parse(d.province.last_pp_update_at)===Date.parse(reference))assert.deepEqual(d.players.filter(p=>actualUi.verificationStatus(p)).map(p=>p.person_id),d.players.filter(p=>eligible(p)&&[...ids,168650].includes(p.person_id)).map(p=>p.person_id));
+ // A partial update does not clear the journal; a new attested global timestamp does.
+ historical.province.last_partial_pp_update_at='2026-12-23T09:00:00Z';
+ assert.equal(historical.players.filter(p=>ui.verificationStatus(p)).length,70);
+ historical.province.last_pp_update_at='2027-01-03T11:00:00Z';
+ assert.equal(historical.players.filter(p=>ui.verificationStatus(p)).length,0);
+ historical.province.last_pp_update_at=reference;historical.season.id=39;
+ assert.equal(historical.players.filter(p=>ui.verificationStatus(p)).length,0);
+ const rewritten=serializeEmbedded(page,d);
+ assert.equal(rewritten.slice(rewritten.indexOf('let historyLinksEnabled='),rewritten.indexOf('function rowHtml')),page.slice(page.indexOf('let historyLinksEnabled='),page.indexOf('function rowHtml')));
+});

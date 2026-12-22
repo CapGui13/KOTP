@@ -154,7 +154,7 @@ test('la MAJ conserve les IV connus et enregistre uniquement les séries FFB ide
 });
 test('IV desktop et mobile : position, pictogramme, absence de classement fictif',async()=>{
  const page=await readFile(new URL('../index.html',import.meta.url),'utf8');
- const block=page.slice(page.indexOf('const ivSuits ='),page.indexOf('function fitMobileNames'));
+ const block=page.slice(page.indexOf('const ivSuits ='),page.indexOf('let historyLinksEnabled'));
  const render=new Function('data',block+'; return ivBadge;')({season:{id:38}});
  const badge=render({series:'1K',series_season_id:38});
  assert.match(badge,/iv-badge iv-k/);

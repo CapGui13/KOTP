@@ -36,3 +36,11 @@ test('diagnostic 403 distingue le lancement et masque les tokens', () => {
   assert.match(msg,/actions=write/);
   assert.doesNotMatch(msg,/FAKE123/);
 });
+
+test('la MAJ est désactivée hors ligne et ne peut pas déclencher une requête',async()=>{
+ const main=await readFile(new URL('../scripts/manual-pp.mjs',import.meta.url),'utf8');
+ assert.match(main,/run\.disabled = busy \|\| !navigator\.onLine/);
+ assert.match(main,/if \(!token \|\| busy \|\| !navigator\.onLine\) return;/);
+ assert.match(main,/addEventListener\('online', show\)/);
+ assert.match(main,/addEventListener\('offline', show\)/);
+});

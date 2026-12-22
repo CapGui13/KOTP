@@ -397,10 +397,14 @@ searchInput.addEventListener('keydown',e=>{if(e.key==='Escape'){searchInput.valu
 clearSearch.addEventListener('click',()=>{searchInput.value='';clearSearch.hidden=true;render();searchInput.focus();});
 bindActivation(document.querySelector('#seasonGroupHead'),()=>{sortKey=seasonNext;sortDir=-1;seasonNext=seasonNext==='pp_season'?'pp_gained':'pp_season';render()});
 document.querySelector('#seasonChip').textContent=data.season?.label||'—';
-const at=data.province?.last_pp_update_at||data.generated_at;
-const date=at?new Date(at):null;
-const when=date&&!Number.isNaN(date.getTime()) ? date.toLocaleDateString('fr-FR',{timeZone:'Europe/Paris'})+' à '+date.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit',timeZone:'Europe/Paris'}) : '—';
-document.querySelector('#lastUpdate').textContent='Dernière mise à jour : '+when;
+function formatUpdateDate(at){
+ const date=at?new Date(at):null;
+ return date&&!Number.isNaN(date.getTime()) ? date.toLocaleDateString('fr-FR',{timeZone:'Europe/Paris'})+' à '+date.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit',timeZone:'Europe/Paris'}) : '—';
+}
+const globalAt=data.province?.last_pp_update_at||data.generated_at;
+const partialAt=data.province?.last_partial_pp_update_at;
+const partialNewer=Number.isFinite(Date.parse(partialAt))&&(!Number.isFinite(Date.parse(globalAt))||Date.parse(partialAt)>Date.parse(globalAt));
+document.querySelector('#lastUpdate').textContent='MAJ globale : '+formatUpdateDate(globalAt)+(partialNewer?' · MAJ partielle : '+formatUpdateDate(partialAt):'');
 render();
 const historyToolbar=document.querySelector('.search-toolbar');
 function syncHistoryLinks(){

@@ -272,3 +272,24 @@ test('Intégrité du classement publié : identifiants, barème, totaux, histori
  }
  assert.equal(d.province.active_count,rank);
 });
+
+test('Le classement distingue la date globale et la date partielle',async()=>{
+ const page=await readFile(new URL('../index.html',import.meta.url),'utf8');
+ assert.match(page,/last_partial_pp_update_at/);
+ assert.match(page,/MAJ globale : /);
+ assert.match(page,/MAJ partielle : /);
+ assert.match(page,/Date\.parse\(partialAt\)>Date\.parse\(globalAt\)/);
+});
+test('Le cache de navigation ne masque pas une réponse réseau valide',async()=>{
+ const source=await readFile(new URL('../sw.js',import.meta.url),'utf8');
+ const {runInNewContext}=await import('node:vm');
+ const handlers={};let response;let fail=false;
+ const saved={offline:true};
+ const cache={put:async()=>{throw Error('quota')},match:async()=>saved};
+ runInNewContext(source,{URL,Set,self:{registration:{scope:'https://example.test/KOTP/'},location:{origin:'https://example.test'},addEventListener:(n,f)=>handlers[n]=f},caches:{open:async()=>cache},fetch:async()=>{if(fail)throw Error('offline');return response},Response:{error:()=>({error:true})}});
+ const navigate=()=>{let result;handlers.fetch({request:{method:'GET',mode:'navigate',url:'https://example.test/KOTP/'},respondWith:p=>result=p});return result};
+ response={ok:true,clone:()=>({})};assert.equal(await navigate(),response);
+ response={ok:false,status:503};assert.equal(await navigate(),saved);
+ response={ok:false,status:404};assert.equal(await navigate(),response);
+ fail=true;assert.equal(await navigate(),saved);
+});

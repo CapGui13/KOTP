@@ -1,6 +1,6 @@
 /* KOTP : page principale toujours recherchée en ligne en priorité.
    Le cache sert uniquement au démarrage hors connexion. */
-const CACHE_VERSION = 'kotp-shell-v9';
+const CACHE_VERSION = 'kotp-shell-v10';
 const APP_ROOT = self.registration.scope;
 const HOME_URL = new URL('./', APP_ROOT).href;
 const ASSETS = ['./', './manifest.webmanifest', './icons/icon-180.png', './icons/icon-192.png', './icons/icon-512.png'];
@@ -37,7 +37,11 @@ self.addEventListener('fetch', event => {
       try {
         // Chaque ouverture vérifie les PP les plus récents ; aucun HTML figé en cache prioritaire.
         const response = await fetch(request, { cache: 'no-store' });
-        if (response.ok) await cache.put(HOME_URL, response.clone());
+        if (response.ok) {
+          try { await cache.put(HOME_URL, response.clone()); } catch { /* Le réseau reste utilisable si le cache est plein. */ }
+        } else if (response.status >= 500) {
+          return (await cache.match(HOME_URL)) || response;
+        }
         return response;
       } catch {
         return (await cache.match(HOME_URL)) || Response.error();

@@ -3,11 +3,10 @@
 Classement de bridge du Comité de Provence — saison 2026/2027, **premières séries FFB (IV), honoraires inclus, sans seuil de PP**.
 
 - Le site public utilise `index.html` (GitHub Pages).
-- Les **PP gagnés** sont vérifiés chaque **dimanche à 20 h 00, heure de Paris** grâce à GitHub Actions.
-- Si une MAJ réussie est déjà publiée depuis le dimanche courant (heure de Paris), le lancement automatique ne contacte pas la FFB et ne modifie pas le classement. La prochaine MAJ automatique est prévue le dimanche suivant. Un lancement retardé par GitHub après minuit respecte aussi cette règle.
+- Les **PP gagnés** sont vérifiés à la demande via GitHub Actions. La programmation automatique est volontairement désactivée.
 - Le même contrôle peut être lancé à tout moment depuis **Actions → MAJ PP KOTP → Run workflow → Run workflow**.
 - Le classement, les tris et les couleurs restent accessibles aux visiteurs, **sans compte FFB**.
-- Les PP Base et les abattements enregistrés restent inchangés. Si la FFB change de saison ou si une requête échoue définitivement, **le site n'est pas modifié**.
+- Les PP Base restent inchangés ; les abattements sont recalculés selon le barème IV (25 % à 35 %). Si la FFB change de saison ou si une requête échoue définitivement, **le site n'est pas modifié**.
 
 ## Configuration (une fois)
 
@@ -22,11 +21,10 @@ Classement de bridge du Comité de Provence — saison 2026/2027, **premières s
 
 Page publique, une fois Pages activé : **https://capgui13.github.io/KOTP/**.
 
-> GitHub peut retarder ou exceptionnellement omettre un lancement planifié. Le déclenchement manuel reste disponible.
 
 ## Contenu
 
-- `.github/workflows/update-pp.yml` : calendrier + bouton de lancement manuel + publication automatique.
+- `.github/workflows/update-pp.yml` : bouton de lancement manuel + publication après validation.
 - `scripts/update-pp.mjs` : authentification Firebase/FFB, lecture des classements et calcul atomique des PP.
 - `tests/update-pp.test.mjs` : tests sans accès réseau ni identifiants.
 - `index.html` : interface publique avec données intégrées et classements.
@@ -36,4 +34,4 @@ Le programme consulte les mêmes API que la version KOTP d'origine via le relais
 **Alerte GitHub historique :** la clé Firebase figurait dans un ancien commit public. La suppression du HTML actuel ne supprime pas l'historique Git. Les clés API Firebase web sont souvent publiques par conception mais doivent être restreintes côté propriétaire du projet ; les réglages de la clé FFB ne sont pas sous le contrôle de ce dépôt.
 ## MAJ depuis KOTP
 
-Pour renseigner, remplacer ou supprimer un token GitHub fine-grained limité au dépôt KOTP (Actions : Read and write), ouvrir explicitement https://capgui13.github.io/KOTP/cfg . Cette adresse ouvre la fenêtre de configuration par-dessus le classement ; la fermeture ramène à l’adresse normale. Le classement normal ne propose aucun accès à la configuration ; seul MAJ apparaît si un token est enregistré. Le token reste dans le stockage local du navigateur (partagé par les pages de la même origine) et est uniquement envoyé à api.github.com. Ne pas utiliser de token général ni d’appareil partagé. Supprimer le token via l’adresse de configuration ci-dessus. Le suivi indique les phases du workflow et confirme la publication grâce à la date des PP ; aucun pourcentage fictif. La programmation automatique est inchangée.
+Pour renseigner, remplacer ou supprimer un token GitHub fine-grained limité au dépôt KOTP (Actions : Read and write), ouvrir explicitement https://capgui13.github.io/KOTP/cfg . Cette adresse ouvre la fenêtre de configuration par-dessus le classement ; la fermeture ramène à l’adresse normale. Le classement normal ne propose aucun accès à la configuration ; seul MAJ apparaît si un token est enregistré. Le token reste dans le stockage local du navigateur (partagé par les pages de la même origine) et est uniquement envoyé à api.github.com. Ne pas utiliser de token général ni d’appareil partagé. Supprimer le token via l’adresse de configuration ci-dessus. Le suivi indique les phases du workflow et confirme la publication grâce à la date des PP ; aucun pourcentage fictif. La programmation automatique reste désactivée.

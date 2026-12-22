@@ -247,3 +247,28 @@ test('barème IV et arrondi fédéral',()=>{
 test('total officiel positif incohérent bloque la publication',async()=>{
  await assert.rejects(()=>updateDocument(html(),{api:{currentSeason:async()=>({id:38}),ranking:async()=>({iv:{ppSeason:10,ppTotal:999}})}}),/non confirmés par le total FFB/);
 });
+
+test('Intégrité du classement publié : identifiants, barème, totaux, historiques et rangs',async()=>{
+ const page=await readFile(new URL('../index.html',import.meta.url),'utf8');
+ const {data:d}=parseEmbedded(page);
+ const sid=Number(d.season.id);
+ assert.equal(d.count,d.players.length);
+ assert.equal(new Set(d.players.map(p=>Number(p.person_id))).size,d.players.length);
+ const collator=new Intl.Collator('fr',{sensitivity:'base',numeric:true});
+ const name=p=>`${p.first_name||''} ${p.last_name||''}`.trim();
+ const sorted=[...d.players].sort((a,b)=>b.pp_total-a.pp_total||b.pp_base-a.pp_base||collator.compare(name(a),name(b)));
+ let rank=0;
+ for(const p of sorted){
+   const id=String(p.person_id);
+   for(const k of ['pp_base','pp_withdrawal','pp_gained','pp_total','pp_season']) assert.ok(Number.isSafeInteger(p[k]),id+' '+k);
+   assert.equal(p.pp_withdrawal,ivWithdrawal(p.pp_base),id+' abattement');
+   assert.equal(p.pp_total,p.pp_base+p.pp_withdrawal+p.pp_gained,id+' total');
+   assert.equal(p.pp_season,p.pp_withdrawal+p.pp_gained,id+' solde');
+   const h=p.pp_history.filter(h=>Number(h.season_id)===sid);
+   assert.equal(h.length,1,id+' historique saison');
+   assert.deepEqual([h[0].pp,h[0].withdrawal,h[0].gained,h[0].total,h[0].missing],[p.pp_base,p.pp_withdrawal,p.pp_gained,p.pp_total,false],id+' historique');
+   const active=p.license_status==='active'&&Number(p.series_season_id)===sid&&/^1[NPKCT]H?$/.test(p.series);
+   assert.equal(p.rank,active?++rank:null,id+' rang');
+ }
+ assert.equal(d.province.active_count,rank);
+});

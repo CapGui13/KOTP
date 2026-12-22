@@ -1,17 +1,17 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {readFile} from 'node:fs/promises';
-import { parseEmbedded, serializeEmbedded, applyGains, updateDocument, makeFfbClient, renewedForSeason, shouldSkipScheduledUpdate, extractSeries } from '../scripts/update-pp.mjs';
+import { parseEmbedded, serializeEmbedded, applyGains, updateDocument, makeFfbClient, renewedForSeason, shouldSkipScheduledUpdate, extractSeries, ivWithdrawal } from '../scripts/update-pp.mjs';
 const data=()=>({mode:'provence',season:{id:38,label:'2026/2027'},count:2,generated_at:'2026-10-31T20:00:00Z',province:{},players:[
-  {person_id:17, first_name:'Zoé',last_name:'Z',pp_base:125,pp_withdrawal:-15,pp_gained:5,pp_total:115,ic:89,rank:2,license_status:'active',series:'1T',series_season_id:38},
-  {person_id:18, first_name:'Anne',last_name:'A',pp_base:250,pp_withdrawal:-28,pp_gained:10,pp_total:232,ic:95,rank:1,license_status:'active',series:'1C',series_season_id:38}
+  {person_id:17, first_name:'Zoé',last_name:'Z',pp_base:125,pp_withdrawal:-31,pp_gained:5,pp_total:99,ic:89,rank:2,license_status:'active',series:'1T',series_season_id:38},
+  {person_id:18, first_name:'Anne',last_name:'A',pp_base:250,pp_withdrawal:-62,pp_gained:10,pp_total:198,ic:95,rank:1,license_status:'active',series:'1C',series_season_id:38}
 ]});
 const html=()=>`<!doctype html><script>\n/*__RANKING_STALKING_DATA_START__*/\nconst EMBEDDED_DATA=${JSON.stringify(data())};\n/*__RANKING_STALKING_DATA_END__*/\n</script>`;
 test('lecture du snapshot du HTML',()=>{assert.equal(parseEmbedded(html()).data.count,2)});
 test('calcul bilans, total et rangs sans altérer PP Base',()=>{
  const d=data();applyGains(d,new Map([[17,100],[18,2]]),'2026-11-01T22:59:00.000Z');
- assert.equal(d.players[0].pp_total,210);assert.equal(d.players[0].pp_season,85);assert.equal(d.players[0].rank,2);
- assert.equal(d.players[1].pp_base,250);assert.equal(d.players[1].pp_total,224);assert.equal(d.province.last_pp_update_at,'2026-11-01T22:59:00.000Z');
+ assert.equal(d.players[0].pp_total,194);assert.equal(d.players[0].pp_season,69);assert.equal(d.players[0].rank,1);
+ assert.equal(d.players[1].pp_base,250);assert.equal(d.players[1].pp_total,190);assert.equal(d.province.last_pp_update_at,'2026-11-01T22:59:00.000Z');
  assert.equal(d.players[0].pp_history[0].gained,100);
 });
 test('sérialisation et comptage sans duplication',()=>{const updated=serializeEmbedded(html(),data());assert.equal(parseEmbedded(updated).data.count,2);assert.equal(updated.split('const EMBEDDED_DATA=').length,2)});
@@ -23,23 +23,23 @@ test('une erreur sur un joueur bloque la publication',async()=>{
 });
 test('un classement FFB complet peut être publié',async()=>{
  const res=await updateDocument(html(),{api:{currentSeason:async()=>({id:38}),ranking:async pid=>({iv:{ppSeason:pid===17?200:1}})},now:'2026-11-01T22:59:00.000Z'});
- assert.equal(res.count,2);assert.equal(parseEmbedded(res.html).data.players[0].pp_total,310);
+ assert.equal(res.count,2);assert.equal(parseEmbedded(res.html).data.players[0].pp_total,294);
 });
 
 test('ajustement PP négatif FFB accepté si le total concorde',async()=>{
  const result=await updateDocument(html(),{api:{
    currentSeason:async()=>({id:38}),
-   ranking:async pid=>pid===17?{iv:{ppSeason:-4,ppTotal:106}}:{iv:{ppSeason:1,ppTotal:223}}
+   ranking:async pid=>pid===17?{iv:{ppSeason:-4,ppTotal:90}}:{iv:{ppSeason:1,ppTotal:189}}
  }});
  const joueur=parseEmbedded(result.html).data.players.find(p=>p.person_id===17);
  assert.equal(joueur.pp_gained,-4);
- assert.equal(joueur.pp_total,106);
- assert.equal(joueur.pp_season,-19);
+ assert.equal(joueur.pp_total,90);
+ assert.equal(joueur.pp_season,-35);
 });
 test('ajustement PP négatif FFB rejeté si le total ne concorde pas',async()=>{
  await assert.rejects(()=>updateDocument(html(),{api:{
    currentSeason:async()=>({id:38}),
-   ranking:async pid=>pid===17?{iv:{ppSeason:-4,ppTotal:999}}:{iv:{ppSeason:1,ppTotal:223}}
+   ranking:async pid=>pid===17?{iv:{ppSeason:-4,ppTotal:999}}:{iv:{ppSeason:1,ppTotal:189}}
  }}),/non confirmés par le total FFB/);
 });
 
@@ -239,3 +239,11 @@ test('Étoile Peak PP : égalité avec PP Base ou PP Total et historique carriè
  assert.equal(render(true,{person_id:'invalid'}),'Cabanes');
  assert.ok(page.includes('class="mobile-name-text" title="${esc(displayName(r))}">${historyName(r,shownName)}'));
  });
+
+test('barème IV et arrondi fédéral',()=>{
+ for(const [b,w] of [[0,0],[999,-249],[1000,-250],[1018,-254],[1144,-290],[1966,-538],[2000,-550],[2712,-794],[3825,-1226],[5000,-1750],[6000,-2100]]) assert.equal(ivWithdrawal(b),w);
+ const d=data();d.players[0].pp_withdrawal=-1;applyGains(d,new Map([[17,10],[18,10]]));assert.equal(d.players[0].pp_withdrawal,-31);assert.equal(d.players[0].pp_total,104);
+});
+test('total officiel positif incohérent bloque la publication',async()=>{
+ await assert.rejects(()=>updateDocument(html(),{api:{currentSeason:async()=>({id:38}),ranking:async()=>({iv:{ppSeason:10,ppTotal:999}})}}),/non confirmés par le total FFB/);
+});

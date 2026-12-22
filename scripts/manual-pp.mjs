@@ -67,7 +67,8 @@ function mount() {
     root.hidden = visibility.runHidden;
     run.hidden = visibility.runHidden;
     toolbar.classList.toggle('kotp-has-token', !visibility.runHidden);
-    run.disabled = busy;
+    run.disabled = busy || !navigator.onLine;
+    run.title = navigator.onLine ? '' : 'MAJ impossible hors connexion';
   }
   function report(msg, working = false, url = '') {
     status.hidden = false; message.textContent = msg; progress.hidden = !working;
@@ -114,8 +115,10 @@ function mount() {
       show();
     }
   });
+  window.addEventListener('online', show);
+  window.addEventListener('offline', show);
   run.addEventListener('click', async () => {
-    if (!token || busy) return;
+    if (!token || busy || !navigator.onLine) return;
     busy = true; show();
     const auth = token;
     const requestId = crypto.randomUUID();

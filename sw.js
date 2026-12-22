@@ -1,9 +1,11 @@
 /* KOTP : page principale toujours recherchée en ligne en priorité.
    Le cache sert uniquement au démarrage hors connexion. */
-const CACHE_VERSION = 'kotp-shell-v10';
+const CACHE_VERSION = 'kotp-shell-v11';
 const APP_ROOT = self.registration.scope;
 const HOME_URL = new URL('./', APP_ROOT).href;
-const ASSETS = ['./', './manifest.webmanifest', './icons/icon-180.png', './icons/icon-192.png', './icons/icon-512.png'];
+const MANUAL_MODULE = './scripts/manual-pp.mjs?v=7';
+const MODULE_PATH = new URL(MANUAL_MODULE, APP_ROOT).pathname;
+const ASSETS = ['./', MANUAL_MODULE, './manifest.webmanifest', './icons/icon-180.png', './icons/icon-192.png', './icons/icon-512.png'];
 const ASSET_PATHS = new Set(ASSETS.map(path => new URL(path, APP_ROOT).pathname));
 const ROOT_PATH = new URL(APP_ROOT).pathname;
 
@@ -30,7 +32,15 @@ self.addEventListener('fetch', event => {
   if (url.origin !== self.location.origin || !url.pathname.startsWith(ROOT_PATH)) return;
 
   if (request.mode === 'navigate') {
-    // Ne jamais mettre une page de configuration dans le cache du classement.
+    // L'accès explicite à la configuration reste possible hors ligne pour retirer
+    // un token local. Ne jamais enregistrer la route de configuration en cache.
+    if (url.pathname === ROOT_PATH + 'cfg' || url.pathname === ROOT_PATH + 'cfg/') {
+      event.respondWith((async () => {
+        try { return await fetch(request); }
+        catch { return Response.redirect(new URL('?configuration=1', APP_ROOT).href); }
+      })());
+      return;
+    }
     if (url.pathname !== ROOT_PATH && url.pathname !== new URL('index.html', APP_ROOT).pathname) return;
     event.respondWith((async () => {
       const cache = await caches.open(CACHE_VERSION);
@@ -38,13 +48,33 @@ self.addEventListener('fetch', event => {
         // Chaque ouverture vérifie les PP les plus récents ; aucun HTML figé en cache prioritaire.
         const response = await fetch(request, { cache: 'no-store' });
         if (response.ok) {
-          try { await cache.put(HOME_URL, response.clone()); } catch { /* Le réseau reste utilisable si le cache est plein. */ }
+          try { if (!url.searchParams.has('configuration')) await cache.put(HOME_URL, response.clone()); } catch { /* Le réseau reste utilisable si le cache est plein. */ }
         } else if (response.status >= 500) {
           return (await cache.match(HOME_URL)) || response;
         }
         return response;
       } catch {
         return (await cache.match(HOME_URL)) || Response.error();
+      }
+    })());
+    return;
+  }
+
+  // Ce module contient uniquement du code public ; jamais de token. Son URL
+  // versionnée doit être respectée même si un ancien worker est encore actif.
+  if (url.pathname === MODULE_PATH) {
+    event.respondWith((async () => {
+      const cache = await caches.open(CACHE_VERSION);
+      try {
+        const response = await fetch(request, { cache: 'no-store' });
+        if (response.ok) {
+          try { await cache.put(request, response.clone()); } catch {}
+          return response;
+        }
+        if (response.status < 500) return response;
+        return (await cache.match(request)) || response;
+      } catch {
+        return (await cache.match(request)) || Response.error();
       }
     })());
     return;

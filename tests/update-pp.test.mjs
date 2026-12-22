@@ -161,7 +161,7 @@ test('IV desktop et mobile : position, pictogramme, absence de classement fictif
  assert.match(badge,/1<svg/);
  assert.equal(render({ic:77}),'');
  assert.equal(render({series:'1K',series_season_id:37}),'');
- assert.ok(page.includes('class="player-name">${shownName}</span>${ivBadge(r)}'));
+ assert.ok(page.includes('class="player-name">${historyName(r,shownName)}</span>${ivBadge(r)}'));
  assert.ok(page.includes('class="mobile-club" title="${esc(r.club_name)}">${esc(r.club_name)}</span>${ivBadge(r)}'));
 });
 
@@ -229,3 +229,13 @@ test('Étoile Peak PP : égalité avec PP Base ou PP Total et historique carriè
  assert.ok(page.includes('class="peak-cell">\${peakHtml(r,data.season.id)}'));
  assert.ok(page.includes('class="mobile-peak">Peak PP <b>\${peakHtml(r,data.season.id)}'));
 });
+
+ test('Liens historiques FFB réservés au mode admin',async()=>{
+ const page=await readFile(new URL('../index.html',import.meta.url),'utf8');
+ const block=page.slice(page.indexOf('let historyLinksEnabled='),page.indexOf('function rowHtml'));
+ const render=new Function(block+';return (enabled,r)=>{historyLinksEnabled=enabled;return historyName(r,"Cabanes");};')();
+ assert.equal(render(false,{person_id:8003}),'Cabanes');
+ assert.match(render(true,{person_id:8003}),/https:\/\/www\.ffbridge\.fr\/admin\/5401200\/directories\/players\/8003#history/);
+ assert.equal(render(true,{person_id:'invalid'}),'Cabanes');
+ assert.ok(page.includes('class="mobile-name-text" title="${esc(displayName(r))}">${historyName(r,shownName)}'));
+ });

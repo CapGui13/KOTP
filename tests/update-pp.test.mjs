@@ -343,3 +343,16 @@ test('Lot manuel suivant du 23 décembre : les 7 relevés PP restent cohérents'
 
 
 test('Lot PP du 23 décembre : sept relevés vérifiés, peak historique Brasseur',async()=>{const page=await readFile(new URL('../index.html',import.meta.url),'utf8');const d=parseEmbedded(page).data;const baseline='2026-12-07T17:53:50.062Z';if(Number(d.season.id)!==38||d.province.last_pp_update_at!==baseline)return;const rows=[[15776,274,68,14,220],[53874,269,67,10,212],[131172,277,69,2,210],[119057,240,60,29,209],[19118,251,62,20,209],[73998,245,61,26,210],[123291,278,69,1,210]];for(const [id,b,w,g,t] of rows){const p=d.players.find(p=>p.person_id===id);assert.deepEqual([p.pp_base,p.pp_withdrawal,p.pp_gained,p.pp_total,p.pp_season],[b,-w,g,t,g-w]);assert.deepEqual(p.pp_history.find(h=>h.season_id===38),{season_id:38,pp:b,withdrawal:-w,gained:g,total:t,missing:false});}const br=d.players.find(p=>p.person_id===31543);assert.equal(br.peak_pp,250);assert.equal(br.peak_pp_season_id,null);});
+
+test('Priorité Peak : records récents devant, Peak décroissant, autres et retour inchangés',async()=>{
+ const page=await readFile(new URL('../index.html',import.meta.url),'utf8'),d=parseEmbedded(page).data;
+ const block=page.slice(page.indexOf('const baseComparator='),page.indexOf('const ivSuits ='));
+ const {compareWithPeakPriority,compareBy,isAtCareerPeak}=new Function('collator','displayName','num','esc','sortKey','sortDir',block+';return {compareWithPeakPriority,compareBy,isAtCareerPeak};')(new Intl.Collator('fr'),r=>`${r.first_name} ${r.last_name}`,String,String,'rank',1);
+ const rows=d.players.filter(p=>p.license_status==='active'&&+p.series_season_id===+d.season.id&&/^1[NPKCT]H?$/.test(p.series));
+ for(const [key,dir] of [['rank',1],['ic',-1],['peak_pp',1],['pp_gained',-1]]){
+  const normal=[...rows].sort((a,b)=>compareBy(a,b,key,dir));
+  const expected=[...normal.filter(r=>isAtCareerPeak(r,d.season.id)).sort((a,b)=>compareBy(a,b,'peak_pp',-1)),...normal.filter(r=>!isAtCareerPeak(r,d.season.id))];
+  assert.deepEqual([...rows].sort((a,b)=>compareWithPeakPriority(a,b,key,dir,true,d.season.id)),expected);
+  assert.deepEqual([...rows].sort((a,b)=>compareWithPeakPriority(a,b,key,dir,false,d.season.id)),normal);
+ }
+});

@@ -167,6 +167,13 @@ td.ic-cell{text-align:center}
 table{min-width:1000px}
 thead th.peak-head{border-left:1px solid #e0e7ee;background:#f7f9fc;color:#687b90}
 thead th.peak-head.sort-active{color:#2e7db9}
+thead th.peak-head{padding-inline:3px;white-space:nowrap}thead th.peak-head[data-key]::after{margin-left:2px;width:7px}
+.peak-sort-trigger,.peak-priority{border:0;background:transparent;color:inherit;font:inherit;cursor:pointer;padding:0;vertical-align:middle}
+.peak-priority{display:inline-flex;align-items:center;justify-content:center;min-width:24px;min-height:26px;font-size:18px;line-height:1;color:#687b90}
+.peak-priority[aria-pressed="true"]{color:#c58b12}
+.peak-sort-trigger:focus-visible,.peak-priority:focus-visible{outline:2px solid #67a4d0;outline-offset:1px}
+@media(max-width:760px){.mobile-toolbar .peak-priority{flex:0 0 34px;height:39px;border:1px solid #c5d6e4;border-radius:9px;background:#fff}.mobile-toolbar{gap:6px}.mobile-sort-wrap{min-width:96px}.mobile-count{font-size:11px}}
+
 td.peak-cell{border-left:1px solid #e9eef3;text-align:center;color:#718398;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
 @media(max-width:760px){
  .mobile-secondary{grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
@@ -207,6 +214,7 @@ td.peak-cell{border-left:1px solid #e9eef3;text-align:center;color:#718398;font-
     <option value="peak_pp">Peak PP</option>
   </select></span>
   <button class="mobile-sort-dir" id="mobileSortDir" type="button" aria-label="Changer le sens du tri">↑</button>
+  <button class="peak-priority" type="button" aria-pressed="false" aria-label="Prioriser les records de carrière récents" title="Prioriser les records de carrière récents">☆</button>
 </div>
 <div class="mobile-ranking" id="mobileRanking" aria-label="Classement des joueurs"></div>
 <div class="table-scroll"><table id="ranking">
@@ -219,7 +227,7 @@ td.peak-cell{border-left:1px solid #e9eef3;text-align:center;color:#718398;font-
 <th class="num-head" rowspan="2" data-key="pp_base" role="button" tabindex="0">PP Base</th>
 <th class="season-group" colspan="2" id="seasonGroupHead" role="button" tabindex="0">Saison</th>
 <th class="num-head" rowspan="2" data-key="pp_total" role="button" tabindex="0">PP Total</th>
-<th class="num-head peak-head" rowspan="2" data-key="peak_pp" role="button" tabindex="0" title="Record de PP en carrière — cliquer pour trier">Peak PP</th>
+<th class="num-head peak-head" rowspan="2" data-key="peak_pp"><button class="peak-sort-trigger" type="button" title="Record de PP en carrière — cliquer pour trier">Peak PP</button><button class="peak-priority" type="button" aria-pressed="false" aria-label="Prioriser les records de carrière récents" title="Prioriser les records de carrière récents">☆</button></th>
 </tr><tr class="subhead">
 <th class="num-head" data-key="pp_season" role="button" tabindex="0">Bilan net</th>
 <th class="num-head" data-key="pp_gained" role="button" tabindex="0">PP gagnés</th>
@@ -237,6 +245,7 @@ const collator = new Intl.Collator('fr', {sensitivity:'base',numeric:true});
 const clubNames = new Map((data.province?.club_catalog || []).map(c => [Number(c.id),String(c.name || '')]));
 const list = data.players.filter(p => p.license_status === 'active' && Number(p.series_season_id) === Number(data.season.id) && /^1[NPKCT]H?$/.test(String(p.series||''))).map(p => ({...p, club_name: p.club_name || clubNames.get(Number(p.club_id)) || '—'}));
 let sortKey = 'rank', sortDir = 1, seasonNext = 'pp_season';
+let peakPriority=false;
 const num = v => v === null || v === undefined || v === '' ? '—' : Number(v).toLocaleString('fr-FR');
 const seasonFmt = v => v === null || v === undefined || v === '' ? '—' : Number(v)>0 ? '+'+num(v) : num(v);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -265,7 +274,8 @@ function compareBy(a,b,key,dir){
  else result=(Number(av)||0)-(Number(bv)||0);
  return result*dir || baseComparator(a,b);
 }
-function compare(a,b){return compareBy(a,b,sortKey,sortDir);}
+function compareWithPeakPriority(a,b,key,dir,enabled,seasonId){if(enabled){const ap=isAtCareerPeak(a,seasonId),bp=isAtCareerPeak(b,seasonId);if(ap!==bp)return ap?-1:1;if(ap&&bp)return compareBy(a,b,'peak_pp',-1);}return compareBy(a,b,key,dir);}
+function compare(a,b){return compareWithPeakPriority(a,b,sortKey,sortDir,peakPriority,data.season.id);}
 function usesDualRanks(key){return !['rank','pp_total'].includes(key);}
 function criterionRanks(rows,key){
  if(!usesDualRanks(key))return new Map();
@@ -400,6 +410,7 @@ function render(){
  }):list;
  const ordered=[...visible].sort(compare);
  const mobile=window.matchMedia('(max-width:760px)').matches;
+ document.querySelectorAll('.peak-priority').forEach(button=>{button.setAttribute('aria-pressed',String(peakPriority));button.textContent=peakPriority?'★':'☆';});
  const ranks=criterionRanks(list,sortKey),dual=usesDualRanks(sortKey);
  document.querySelector('#ranking').classList.toggle('dual-ranks',dual);
  document.querySelector('#mobileRanking').classList.toggle('dual-ranks',dual);
@@ -425,11 +436,13 @@ function render(){
  });
  document.querySelector('#seasonGroupHead').classList.toggle('sort-active',['pp_season','pp_gained'].includes(sortKey));
 }
-function sortBy(key){if(sortKey===key)sortDir*=-1;else{sortKey=key;sortDir=['rank','display_name','club_name'].includes(key)?1:-1}render()}
+function sortBy(key){peakPriority=false;if(sortKey===key)sortDir*=-1;else{sortKey=key;sortDir=['rank','display_name','club_name'].includes(key)?1:-1}render()}
 function bindActivation(element,fn){element.addEventListener('click',fn);element.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();fn()}})}
-document.querySelectorAll('thead th[data-key]').forEach(th=>bindActivation(th,()=>sortBy(th.dataset.key)));
+document.querySelectorAll('thead th[data-key]:not(.peak-head)').forEach(th=>bindActivation(th,()=>sortBy(th.dataset.key)));
+document.querySelector('.peak-sort-trigger').addEventListener('click',()=>sortBy('peak_pp'));
+document.querySelectorAll('.peak-priority').forEach(button=>button.addEventListener('click',()=>{peakPriority=!peakPriority;render()}));
 document.querySelector('#mobileSort').addEventListener('change',e=>sortBy(e.target.value));
-document.querySelector('#mobileSortDir').addEventListener('click',()=>{sortDir*=-1;render()});
+document.querySelector('#mobileSortDir').addEventListener('click',()=>{peakPriority=false;sortDir*=-1;render()});
 window.addEventListener('resize',positionDesktopBadges,{passive:true});
 const mobileBreakpoint=window.matchMedia('(max-width:760px)');
 if(mobileBreakpoint.addEventListener)mobileBreakpoint.addEventListener('change',render);
@@ -437,7 +450,7 @@ else mobileBreakpoint.addListener(render);
 searchInput.addEventListener('input',()=>{clearSearch.hidden=!searchInput.value;render()});
 searchInput.addEventListener('keydown',e=>{if(e.key==='Escape'){searchInput.value='';clearSearch.hidden=true;render();}});
 clearSearch.addEventListener('click',()=>{searchInput.value='';clearSearch.hidden=true;render();searchInput.focus();});
-bindActivation(document.querySelector('#seasonGroupHead'),()=>{sortKey=seasonNext;sortDir=-1;seasonNext=seasonNext==='pp_season'?'pp_gained':'pp_season';render()});
+bindActivation(document.querySelector('#seasonGroupHead'),()=>{peakPriority=false;sortKey=seasonNext;sortDir=-1;seasonNext=seasonNext==='pp_season'?'pp_gained':'pp_season';render()});
 document.querySelector('#seasonChip').textContent=data.season?.label||'—';
 function formatUpdateDate(at){
  const date=at?new Date(at):null;

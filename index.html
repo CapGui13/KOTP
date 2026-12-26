@@ -410,27 +410,45 @@ function mobileRowHtml(r,ranks){
 }
 // Keep the badges alongside the end of the first text line when a name wraps.
 let badgeLayoutFrame=0;
+const badgeLayoutCache=new Map();
 function positionDesktopBadges(){
  cancelAnimationFrame(badgeLayoutFrame);
  badgeLayoutFrame=requestAnimationFrame(()=>{
   const rows=[...document.querySelectorAll('#ranking .player-line')];
-  for(const row of rows)row.querySelector('.player-badges').style.transform='';
-  const shifts=[];
-  for(const row of rows){
-   const name=row.querySelector('.player-name'),badge=row.querySelector('.player-badges');
-   if(name.offsetHeight<=21||!badge.offsetWidth)continue;
-   const walker=document.createTreeWalker(name,NodeFilter.SHOW_TEXT),range=document.createRange(),rects=[];
-   while(walker.nextNode()){
-    range.selectNodeContents(walker.currentNode);
-    for(const rect of range.getClientRects())if(rect.width)rects.push(rect);
-   }
-   if(!rects.length)continue;
-   const firstTop=Math.min(...rects.map(rect=>rect.top));
-   const firstRight=Math.max(...rects.filter(rect=>Math.abs(rect.top-firstTop)<2).map(rect=>rect.right));
-   const shift=Math.min(0,firstRight+6-badge.getBoundingClientRect().left);
-   if(shift<-1)shifts.push([badge,shift]);
+  if(!rows.length)return;
+  const firstName=rows[0].querySelector('.player-name');
+  // Largeur réelle de la colonne + typographie : seules ces propriétés et
+  // le mode admin affectent le placement horizontal pour un joueur donné.
+  const key=[rows[0].getBoundingClientRect().width,historyLinksEnabled,window.devicePixelRatio,getComputedStyle(firstName).font].join('|');
+  if(!badgeLayoutCache.has(key)){
+   if(badgeLayoutCache.size>=12)badgeLayoutCache.delete(badgeLayoutCache.keys().next().value);
+   badgeLayoutCache.set(key,new Map());
   }
-  for(const [badge,shift] of shifts)badge.style.transform='translateX('+shift+'px)';
+  const shifts=badgeLayoutCache.get(key),missing=[];
+  for(const row of rows){
+   const id=row.closest('tr').dataset.playerId,badge=row.querySelector('.player-badges');
+   if(shifts.has(id)){const value=shifts.get(id);if(badge.style.transform!==value)badge.style.transform=value;}
+   else{badge.style.transform='';missing.push({id,row,badge});}
+  }
+  const planned=[];
+  for(const {id,row,badge} of missing){
+   let value='';const name=row.querySelector('.player-name');
+   if(name.offsetHeight>21&&badge.offsetWidth){
+    const walker=document.createTreeWalker(name,NodeFilter.SHOW_TEXT),range=document.createRange(),rects=[];
+    while(walker.nextNode()){
+     range.selectNodeContents(walker.currentNode);
+     for(const rect of range.getClientRects())if(rect.width)rects.push(rect);
+    }
+    if(rects.length){
+     const firstTop=Math.min(...rects.map(rect=>rect.top));
+     const firstRight=Math.max(...rects.filter(rect=>Math.abs(rect.top-firstTop)<2).map(rect=>rect.right));
+     const shift=Math.min(0,firstRight+6-badge.getBoundingClientRect().left);
+     if(shift<-1)value='translateX('+shift+'px)';
+    }
+   }
+   shifts.set(id,value);planned.push([badge,value]);
+  }
+  for(const [badge,value] of planned)if(badge.style.transform!==value)badge.style.transform=value;
  });
 }
 // Le tri réutilise les lignes existantes ; les changements de filtre,
@@ -441,13 +459,18 @@ function reorderRows(container,ordered,ranks,key,mobile){
  if(children.length!==ordered.length)return false;
  const byId=new Map(children.map(row=>[Number(row.dataset.playerId),row]));
  if(ordered.some(r=>!byId.has(Number(r.person_id))))return false;
- const part=document.createDocumentFragment(),rankSelector=mobile?'.mobile-rank':'td.rank';
+ const nextRows=[],rankSelector=mobile?'.mobile-rank':'td.rank';
  for(const r of ordered){
   const row=byId.get(Number(r.person_id));
-  if(renderedSortKey!==key)row.querySelector(rankSelector).innerHTML=rankWithMarker(r,ranks,key,mobile);
-  part.appendChild(row);
+  if(renderedSortKey!==key){
+   const cell=row.querySelector(rankSelector);
+   // Conserver la coche et son emplacement : seul le texte/rang change.
+   const value=cell.querySelector('.rank-value')||cell;
+   value.innerHTML=rankHtml(r,ranks,key,mobile);
+  }
+  nextRows.push(row);
  }
- container.appendChild(part);
+ container.replaceChildren(...nextRows);
  return true;
 }
 function render(){

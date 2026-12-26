@@ -43,3 +43,7 @@ En mode admin uniquement, une coche avant le rang indique les fiches vérifiées
 ### Watchlist
 
 La sélection est intégrée au snapshot par identifiants joueur dans `watchlist`. Elle est mémorisée naturellement lors des mises à jour PP. Le bouton Watchlist apparaît uniquement en mode administrateur (token enregistré). Le classement complet est affiché par défaut au chargement ; les joueurs de la sélection portent une étoile à côté du nom uniquement en mode admin, dans le classement complet. Les rangs demeurent ceux du classement général. La sélection est lisible dans le code source public, mais n’est pas signalée dans l’interface publique.
+
+### Fluidité des tris
+
+Le tri réutilise les lignes existantes et ne retouche le rang que si le critère change. Les positions selon chaque critère et le placement des badges (par largeur réelle, typographie et mode admin) sont mis en cache jusqu'au rechargement. Les modes admin/public, la recherche, la Watchlist et les changements de format reconstruisent quand nécessaire. `tests/sort-perf-quick.cjs` permet une comparaison Chromium locale alternée sur deux fichiers HTML, sans requête FFB. Les mesures dépendent de la machine ; elles ne sont pas un temps garanti sur un téléphone.

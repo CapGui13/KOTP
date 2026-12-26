@@ -29,6 +29,12 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://127.0
  eq(await page.locator('#ranking tbody tr').count(),rows.length);ok(await button.isHidden(),'public toggle hidden');eq(await starIds(),[]);eq(await page.locator('.updated-today').count(),0);
  await page.goto(home+'cfg/',{waitUntil:'load'});await page.locator('.kotp-dialog[open]').waitFor();await page.getByLabel('Token GitHub').fill(fakeToken);await page.getByRole('button',{name:'Enregistrer'}).click();await page.locator('.kotp-dialog[open]').waitFor({state:'hidden'});
  await button.waitFor({state:'visible'});eq(await button.getAttribute('aria-pressed'),'false');eq(await desktopIds(),rows.map(x=>+x.person_id));eq(await starIds(),expected);ok(await marksBeforeRank(),'checks before ranks on desktop');
+ const fullMarkers=await page.locator('.updated-today').count();
+ // The sorted row and verification icon remain the same DOM nodes, including
+ // when criterion rank and general rank are both shown.
+ await page.evaluate(()=>{window.__sortRow=document.querySelector('#ranking tbody tr');window.__sortMarker=document.querySelector('.updated-today');});
+ await page.locator('thead th[data-key="ic"]').click();eq((await starIds()).sort((a,b)=>a-b),[...expected].sort((a,b)=>a-b));eq(await page.locator('.updated-today').count(),fullMarkers);ok(await marksBeforeRank(),'checks before dual ranks');ok(await page.evaluate(()=>window.__sortRow.isConnected&&window.__sortMarker.isConnected),'row and existing marker reused');
+ await page.locator('thead th[data-key="rank"]').click();eq(await desktopIds(),rows.map(x=>+x.person_id));eq(await starIds(),expected);
  await button.click();eq(await button.getAttribute('aria-pressed'),'true');eq(await desktopIds(),expected);eq(await button.textContent(),'Classement complet');eq(await starIds(),[]);
  const rankBefore=await page.locator('#ranking tbody td.rank').allTextContents();eq(rankBefore,rows.filter(p=>watchIds.has(+p.person_id)).map(p=>String(p.rank)));
  await page.locator('#playerSearch').fill(rows.find(x=>watchIds.has(+x.person_id)).last_name);let searched=await desktopIds();ok(searched.length>=1&&searched.every(x=>watchIds.has(x)));await page.locator('#playerSearch').fill('not-a-player-in-browser-test');eq(await desktopIds(),[]);await page.locator('#playerSearch').fill('');eq(await desktopIds(),expected);

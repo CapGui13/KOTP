@@ -11,6 +11,7 @@ const verifiedIds=new Set([392,1838,2318,2919,3652,3941,4323,4402,5404,5806,6241
 for(const id of [5462,20720,26890,10559,95618,68823,54143,21284,395,19288,43436,17484,8755,186,16343,18139,135394,95100,76747,13392,168531,94785,89475,12981,3619,43233,3308,19472,202141,803,140143,17471,131439,41905,8396,264523,14396,20367])verifiedIds.add(id);
 for(const id of [19521,17469,20823,136386,58138,141015,76623])verifiedIds.add(id);
 for(const id of [15776,53874,131172,119057,19118,73998,123291])verifiedIds.add(id);
+for(const id of [7296,19119,19160,19313,22533,76725,98484,139874,169872])verifiedIds.add(id);
 const markerCount=Number(data.season.id)===38&&Date.parse(data.province?.last_pp_update_at)===Date.parse('2026-12-07T17:53:50.062Z')?rows.filter(p=>verifiedIds.has(p.person_id)).length:0;
 const types={'.html':'text/html; charset=utf-8','.mjs':'text/javascript; charset=utf-8','.js':'text/javascript; charset=utf-8','.png':'image/png','.webmanifest':'application/manifest+json'};
 const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://127.0.0.1');if(!u.pathname.startsWith('/KOTP/'))return res.writeHead(404).end();let f=path.resolve(root,decodeURIComponent(u.pathname.slice(6)));if(f!==root&&!f.startsWith(root+path.sep))return res.writeHead(403).end();try{if(fs.statSync(f).isDirectory())f=path.join(f,'index.html');res.writeHead(200,{'content-type':types[path.extname(f)]||'application/octet-stream','cache-control':'max-age=600'});fs.createReadStream(f).pipe(res)}catch{res.writeHead(404).end()}});

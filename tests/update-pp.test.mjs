@@ -356,3 +356,16 @@ test('Priorité Peak : records récents devant, Peak décroissant, autres et ret
   assert.deepEqual([...rows].sort((a,b)=>compareWithPeakPriority(a,b,key,dir,false,d.season.id)),normal);
  }
 });
+
+// The watchlist is a selection of player IDs, not copied player records.
+test('la watchlist est conservée à l’identique par la MAJ PP',async()=>{
+ const base=data();base.watchlist=[18];const source=serializeEmbedded(html(),base);
+ const res=await updateDocument(source,{api:{currentSeason:async()=>({id:38}),ranking:async()=>({iv:{ppSeason:3}})}});
+ assert.deepEqual(parseEmbedded(res.html).data.watchlist,[18]);
+});
+test('les IDs de watchlist sont valides et uniques dans le snapshot',async()=>{
+ const d=parseEmbedded(await readFile(new URL('../index.html',import.meta.url),'utf8')).data;
+ const ids=new Set(d.players.map(p=>Number(p.person_id)));
+ assert.ok(d.watchlist.length>0);assert.equal(new Set(d.watchlist).size,d.watchlist.length);
+ assert.ok(d.watchlist.every(id=>Number.isSafeInteger(id)&&ids.has(id)));
+});

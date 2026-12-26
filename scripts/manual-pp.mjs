@@ -32,7 +32,7 @@ function mount() {
   const root = document.createElement('div');
   root.className = 'kotp-manual';
   root.hidden = true;
-  root.innerHTML = `<button type="button" class="kotp-run" disabled hidden>MAJ</button>
+  root.innerHTML = `<button type="button" class="kotp-watch-toggle" aria-pressed="false" hidden>Watchlist</button><button type="button" class="kotp-run" disabled hidden>MAJ</button>
     <dialog class="kotp-dialog"><form method="dialog"><h2>Configuration GitHub</h2>
       <p>Token GitHub à accès limité au seul dépôt KOTP (Actions : lecture et écriture). Ne pas utiliser un token général.</p>
       <label>Token <input type="password" autocomplete="off" spellcheck="false" aria-label="Token GitHub"></label>
@@ -41,7 +41,7 @@ function mount() {
       <p class="kotp-config-status" role="status"></p></form></dialog>`;
   toolbar.append(root);
   const css = document.createElement('style');
-  css.textContent = '.kotp-manual{display:flex;align-items:center;gap:8px;flex-shrink:0}.kotp-manual[hidden],.kotp-manual [hidden],.kotp-status[hidden]{display:none!important}.kotp-manual button,.kotp-dialog button{font:inherit;font-size:12px;padding:7px 10px;border:1px solid var(--line);border-radius:5px;background:white;color:var(--navy);cursor:pointer}.kotp-manual .kotp-run{background:var(--navy);color:white;font-weight:800}.kotp-manual button:disabled,.kotp-dialog button:disabled{opacity:.55;cursor:default}.kotp-manual .kotp-run:disabled{background:#626b78;color:#fff;opacity:1;border-color:#626b78;cursor:not-allowed}.kotp-dialog{max-width:min(440px,calc(100vw - 24px));border:1px solid var(--line);border-radius:8px;padding:20px;color:var(--navy)}.kotp-dialog::backdrop{background:#0007}.kotp-dialog h2{margin-top:0;font-size:18px}.kotp-dialog input{width:100%;margin:7px 0;padding:9px;font:inherit}.kotp-dialog-buttons{display:flex;gap:6px;flex-wrap:wrap}.kotp-status{padding:9px 14px;border-bottom:1px solid var(--line);font-size:13px;color:var(--navy);overflow-wrap:anywhere}.kotp-status progress{width:100%;margin-top:5px}.kotp-status a{color:inherit}@media(max-width:760px){.search-toolbar.kotp-has-token{flex-wrap:wrap}.kotp-manual{margin-left:auto}.kotp-manual button{font-size:11px;padding:6px 8px}}';
+  css.textContent = '.kotp-manual{display:flex;align-items:center;gap:8px;flex-shrink:0}.kotp-manual[hidden],.kotp-manual [hidden],.kotp-status[hidden]{display:none!important}.kotp-manual button,.kotp-dialog button{font:inherit;font-size:12px;padding:7px 10px;border:1px solid var(--line);border-radius:5px;background:white;color:var(--navy);cursor:pointer}.kotp-manual .kotp-watch-toggle[aria-pressed=true]{background:var(--navy);color:white;font-weight:800}.kotp-manual .kotp-run{background:var(--navy);color:white;font-weight:800}.kotp-manual button:disabled,.kotp-dialog button:disabled{opacity:.55;cursor:default}.kotp-manual .kotp-run:disabled{background:#626b78;color:#fff;opacity:1;border-color:#626b78;cursor:not-allowed}.kotp-dialog{max-width:min(440px,calc(100vw - 24px));border:1px solid var(--line);border-radius:8px;padding:20px;color:var(--navy)}.kotp-dialog::backdrop{background:#0007}.kotp-dialog h2{margin-top:0;font-size:18px}.kotp-dialog input{width:100%;margin:7px 0;padding:9px;font:inherit}.kotp-dialog-buttons{display:flex;gap:6px;flex-wrap:wrap}.kotp-status{padding:9px 14px;border-bottom:1px solid var(--line);font-size:13px;color:var(--navy);overflow-wrap:anywhere}.kotp-status progress{width:100%;margin-top:5px}.kotp-status a{color:inherit}@media(max-width:760px){.search-toolbar.kotp-has-token{flex-wrap:wrap}.kotp-manual{margin-left:auto}.kotp-manual button{font-size:11px;padding:6px 8px}}';
   document.head.append(css);
   const status = document.createElement('div');
   status.className = 'kotp-status';
@@ -55,6 +55,15 @@ function mount() {
   status.append(message, link, progress);
   toolbar.after(status);
   const run = root.querySelector('.kotp-run');
+  const watch = root.querySelector('.kotp-watch-toggle');
+  let watchActive=false;
+  function setWatch(active){
+    watchActive=!!(token&&active);
+    watch.textContent=watchActive?'Classement complet':'Watchlist';
+    watch.setAttribute('aria-pressed',String(watchActive));
+    window.dispatchEvent(new CustomEvent('kotp-watchlist-change',{detail:{active:watchActive}}));
+  }
+  watch.addEventListener('click',()=>{if(token)setWatch(!watchActive);});
   const dialog = root.querySelector('dialog');
   document.body.append(dialog);
   const input = dialog.querySelector('input');
@@ -68,7 +77,9 @@ function mount() {
     const visibility = tokenVisibility(token);
     root.hidden = visibility.runHidden;
     run.hidden = visibility.runHidden;
+    watch.hidden=visibility.runHidden;
     toolbar.classList.toggle('kotp-has-token', !visibility.runHidden);
+    if(!token&&watchActive)setWatch(false);
     run.disabled = busy || !navigator.onLine || MANUAL_UPDATE_PAUSED;
     run.title = MANUAL_UPDATE_PAUSED ? 'MAJ temporairement désactivée' : navigator.onLine ? '' : 'MAJ impossible hors connexion';
   }

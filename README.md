@@ -39,3 +39,7 @@ Pour renseigner, remplacer ou supprimer un token GitHub fine-grained limité au 
 ### Vérifications individuelles en mode admin
 
 En mode admin uniquement, une coche près de l’IV indique les fiches vérifiées manuellement depuis la dernière MAJ globale. Elles restent visibles d’un jour à l’autre, puis sont réinitialisées lors de la prochaine MAJ globale réelle ou du changement de saison. Lors d’un lot manuel, consigner dans `verifiedByDay` (`index.html`, hors bloc `EMBEDDED_DATA`) le jour réel (Europe/Paris), l’ID de saison, le timestamp `globalAt` de la dernière MAJ globale et les ID joueurs PP/licence vérifiés, y compris les relevés confirmés sans changement. Si un autre lot est traité le même jour et pour la même référence globale, compléter les listes sans les écraser. Ne pas compléter ce journal par simple déduction de dates globales ni de rangs recalculés. Le journal est préservé lors de la sérialisation des données et fonctionne hors connexion.
+
+### Watchlist
+
+La sélection est intégrée au snapshot par identifiants joueur dans `watchlist`. Elle est mémorisée naturellement lors des mises à jour PP. Le bouton Watchlist apparaît uniquement en mode administrateur (token enregistré). Le classement complet est affiché par défaut au chargement ; les rangs demeurent ceux du classement général. La sélection est lisible dans le code source public, mais n’est pas signalée dans l’interface publique.

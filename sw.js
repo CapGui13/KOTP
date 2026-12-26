@@ -1,9 +1,9 @@
 /* KOTP : page principale toujours recherchée en ligne en priorité.
    Le cache sert uniquement au démarrage hors connexion. */
-const CACHE_VERSION = 'kotp-shell-v13';
+const CACHE_VERSION = 'kotp-shell-v14';
 const APP_ROOT = self.registration.scope;
 const HOME_URL = new URL('./', APP_ROOT).href;
-const MANUAL_MODULE = './scripts/manual-pp.mjs?v=8';
+const MANUAL_MODULE = './scripts/manual-pp.mjs?v=9';
 const MODULE_PATH = new URL(MANUAL_MODULE, APP_ROOT).pathname;
 const ASSETS = ['./', MANUAL_MODULE, './manifest.webmanifest', './icons/icon-180.png', './icons/icon-192.png', './icons/icon-512.png'];
 const ASSET_PATHS = new Set(ASSETS.map(path => new URL(path, APP_ROOT).pathname));

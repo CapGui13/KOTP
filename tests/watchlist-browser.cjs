@@ -33,6 +33,30 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://127.0
  await page.locator('thead th[data-key="ic"]').click();ok((await desktopIds()).every(x=>watchIds.has(x)));await page.locator('thead th[data-key="rank"]').click();eq(await desktopIds(),expected);
  await button.click();eq(await desktopIds(),rows.map(p=>+p.person_id));eq(await button.textContent(),'Watchlist');await button.click();eq(await desktopIds(),expected);
  for(const width of [430,390,360,320]){await page.setViewportSize({width,height:844});eq(await mobileIds(),expected);ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'no page overflow '+width);ok(await button.isVisible());for(const key of ['ic','pp_gained','peak_pp','rank']){await page.locator('#mobileSort').selectOption(key);ok((await mobileIds()).every(x=>watchIds.has(x)));ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));} }
+ // Toggling must never move the button or the first surviving player on-screen.
+ // Deep mobile positions use window scroll, desktop uses the table's own scroll.
+ const scrollState=()=>page.evaluate(()=>{
+  const mobile=innerWidth<=760,s=document.querySelector('.table-scroll'),toolbar=document.querySelector('.search-toolbar'),b=document.querySelector('.kotp-watch-toggle');
+  const cut=mobile?Math.max(0,toolbar.getBoundingClientRect().bottom):document.querySelector('#ranking thead').getBoundingClientRect().bottom;
+  const rows=[...document.querySelectorAll(mobile?'#mobileRanking [data-player-id]':'#ranking tbody [data-player-id]')];
+  const first=rows.find(r=>r.getBoundingClientRect().bottom>cut+1),rect=b.getBoundingClientRect();
+  return {id:first?.dataset.playerId,y:first?.getBoundingClientRect().top-cut,scroll:mobile?window.scrollY:s.scrollTop,left:mobile?window.scrollX:s.scrollLeft,x:rect.x,buttonY:rect.y,width:rect.width,height:toolbar.getBoundingClientRect().height};
+ });
+ const settle=()=>page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+ const close=(a,b,msg)=>ok(Math.abs(a-b)<=1.5,msg);
+ for(const [width,height] of [[320,568],[375,667],[390,844],[820,768],[1366,768]]){
+  await page.setViewportSize({width,height});if(await button.getAttribute('aria-pressed')!=='true')await button.click();
+  await page.evaluate(()=>{if(innerWidth<=760)window.scrollTo(0,0);else document.querySelector('.table-scroll').scrollTo(0,0)});await settle();
+  const topWatch=await scrollState();await button.click();await settle();let full=await scrollState();
+  close(full.scroll,topWatch.scroll,'top scroll unchanged '+width);close(full.x,topWatch.x,'button x unchanged '+width);close(full.width,topWatch.width,'button width unchanged '+width);close(full.height,topWatch.height,'toolbar height unchanged '+width);close(full.buttonY,topWatch.buttonY,'button y unchanged '+width);
+  await button.click();await settle();
+  await page.evaluate(()=>{if(innerWidth<=760)scrollTo(0,2400);else document.querySelector('.table-scroll').scrollTo(70,1500)});await settle();
+  const before=await scrollState();await button.click();await settle();full=await scrollState();
+  eq(full.id,before.id);close(full.y,before.y,'same player pixel offset '+width);close(full.left,before.left,'horizontal scroll preserved '+width);close(full.x,before.x,'button x unchanged deep '+width);close(full.buttonY,before.buttonY,'button y unchanged deep '+width);
+  await button.click();await settle();const again=await scrollState();eq(again.id,before.id);close(again.y,before.y,'same player round trip '+width);close(again.left,before.left,'horizontal scroll round trip '+width);
+ }
+ await page.setViewportSize({width:320,height:844});
+ await page.evaluate(()=>window.scrollTo(0,0));await settle();
  await ctx.setOffline(true);await page.reload({waitUntil:'domcontentloaded'});await button.waitFor({state:'visible'});eq(await button.getAttribute('aria-pressed'),'false');eq(await mobileIds(),rows.map(p=>+p.person_id));await button.click();eq(await mobileIds(),expected);
  await ctx.setOffline(false);const other=await ctx.newPage();await other.goto(home+'cfg/',{waitUntil:'load'});await other.locator('.kotp-dialog[open]').waitFor();await other.getByRole('button',{name:'Supprimer le token'}).click();await button.waitFor({state:'hidden'});eq(await page.locator('.mobile-player').count(),rows.length);eq(await page.locator('.mobile-player a').count(),0);
  await other.goto(home+'cfg/',{waitUntil:'load'});await other.getByLabel('Token GitHub').fill(newToken);await other.getByRole('button',{name:'Enregistrer'}).click();await button.waitFor({state:'visible'});eq(await button.getAttribute('aria-pressed'),'false');await button.click();eq(await mobileIds(),expected);

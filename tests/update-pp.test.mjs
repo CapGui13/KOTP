@@ -161,7 +161,7 @@ test('IV desktop et mobile : position, pictogramme, absence de classement fictif
  assert.match(badge,/1<svg/);
  assert.equal(render({ic:77}),'');
  assert.equal(render({series:'1K',series_season_id:37}),'');
- assert.ok(page.includes('class="player-name">${historyName(r,shownName)}</span><span class="player-badges">${ivBadge(r)}'));
+ assert.ok(page.includes('class="player-name">${historyName(r,shownName)}</span><span class="player-badges">${watchlistMarker(r)}${ivBadge(r)}'));
  assert.ok(page.includes('class="mobile-club" title="${esc(r.club_name)}">${esc(r.club_name)}</span>${ivBadge(r)}'));
 });
 
@@ -184,7 +184,7 @@ test('Double rang : critère puis général, indépendant de la recherche et du 
  assert.equal(rankHtml(rows[1],ranks,'pp_total'),'2');
  assert.equal(rankHtml(rows[1],ranks,'rank',true),'2.');
  assert.ok(compareBy(rows[0],rows[1],'pp_gained',1)<0);
- assert.ok(page.includes('criterionRanks(list,sortKey)'));
+ assert.ok(page.includes('cachedCriterionRanks(sortKey)'));
  assert.ok(page.includes('ordered.map(r=>rowHtml(r,ranks))'));
  assert.ok(page.includes('ordered.map(r=>mobileRowHtml(r,ranks))'));
 });
@@ -298,7 +298,7 @@ test('Coche admin : journal persistant entre deux MAJ globales',async()=>{
  const page=await readFile(new URL('../index.html',import.meta.url),'utf8');
  const d=parseEmbedded(page).data;
  const block=page.slice(page.indexOf('const ivSuits ='),page.indexOf('function render(){'));
- const make=snapshot=>new Function('data','num','esc','seasonFmt','icClass','totalClass','rankHtml','displayName','peakHtml','sortKey',block+';return {verificationStatus,verificationMarker,row(r,admin,mobile){historyLinksEnabled=admin;return (mobile?mobileRowHtml:rowHtml)(r,new Map())},admin(v){historyLinksEnabled=v}};')(snapshot,String,String,String,()=>'',()=>'',r=>String(r.rank),r=>r.first_name+' '+r.last_name,()=>'', 'rank');
+ const make=snapshot=>new Function('data','num','esc','seasonFmt','icClass','totalClass','rankHtml','displayName','peakHtml','sortKey',block+';return {verificationStatus,verificationMarker,row(r,admin,mobile){historyLinksEnabled=admin;return (mobile?mobileRowHtml:rowHtml)(r,new Map())},admin(v){historyLinksEnabled=v},watch(v){watchlistView=v},watchlistMarker};')(snapshot,String,String,String,()=>'',()=>'',r=>String(r.rank),r=>r.first_name+' '+r.last_name,()=>'', 'rank');
  const ids=[392,1838,2318,2919,3652,3941,4323,4402,5404,5806,6241,6890,6979,7032,7033,7210,7280,7439,7748,7749,7909,8003,8044,8389,9346,10483,10488,11060,11466,13587,14173,15501,15533,15535,15536,15727,15733,16195,16216,16237,16710,17021,17347,18972,19137,19158,19195,19213,19225,19316,19368,19372,19397,19444,19446,19485,19647,19704,19818,20539,22012,22059,27361,30648,30855,30918,33323,35134,36153,36625,37548,37577,38922,42566,43053,50918,57919,59004,66626,70658,73576,75595,76742,76746,78218,78555,88594,88655,114173,114509,114703,115205,115461,119108,123129,125199,125203,125240,127871,130921,130962,131073,131691,131715,131785,134019,134049,134252,152815,165183,168123,169121,170033,176097,189957,201825,222888];
  assert.equal(new Set(ids).size,117);
  const reference='2026-12-07T17:53:50.062Z';
@@ -318,12 +318,26 @@ test('Coche admin : journal persistant entre deux MAJ globales',async()=>{
  ui.admin(false);
  assert.equal(historical.players.filter(p=>ui.verificationMarker(p)).length,0);
  for(const mobile of [false,true]){
-  assert.match(ui.row(pp[0],true,mobile),/iv-badge[^]*?<\/span><span class="updated-today" role="img" aria-label="PP vérifiés le 22\/12\/2026"/);
+  assert.match(ui.row(pp[0],true,mobile),/class="rank-status"><span class="updated-today" role="img" aria-label="PP vérifiés le 22\/12\/2026"[^]*?<span class="rank-value">1<\/span>/);
   assert.match(ui.row(licenses[0],true,mobile),/aria-label="Licence et fiche vérifiées le 22\/12\/2026"/);
   assert.doesNotMatch(ui.row(pp[0],false,mobile),/class="updated-today"/);
   assert.doesNotMatch(ui.row(historical.players.at(-1),true,mobile),/class="updated-today"/);
  }
  const actualUi=make(d);
+ const watchSet=new Set(d.watchlist.map(Number));
+ const eligibleWatch=d.players.filter(p=>p.license_status==='active'&&+p.series_season_id===+d.season.id&&/^1[NPKCT]H?$/.test(p.series));
+ for(const mobile of [false,true]){
+  actualUi.watch(false);
+  for(const player of eligibleWatch){
+   const publicHtml=actualUi.row(player,false,mobile);assert.doesNotMatch(publicHtml,/class="(?:updated-today|watchlist-star)"/);
+   const adminHtml=actualUi.row(player,true,mobile);assert.equal(adminHtml.includes('class="watchlist-star"'),watchSet.has(+player.person_id));
+   assert.equal(adminHtml.includes('class="rank-status"><span class="updated-today"'),!!actualUi.verificationStatus(player));
+   if(watchSet.has(+player.person_id)){
+    assert.match(adminHtml,mobile?/mobile-name-text[^]*?watchlist-star[^]*?mobile-name-ic/:/player-name[^]*?player-badges[^]*?watchlist-star/);
+    actualUi.watch(true);const filtered=actualUi.row(player,true,mobile);assert.doesNotMatch(filtered,/class="watchlist-star"/);assert.match(filtered,/class="watchlist-star-slot">/);actualUi.watch(false);
+   }
+  }
+ }
  const eligible=p=>p.license_status==='active'&&Number(p.series_season_id)===Number(d.season.id)&&/^(?:1[NPKCT]H?|[234](?:PR|[PKCT])H?|2MH|2H|3H|NC)$/.test(String(p.series||''));
  if(Number(d.season.id)===38&&Date.parse(d.province.last_pp_update_at)===Date.parse(reference))assert.deepEqual(d.players.filter(p=>actualUi.verificationStatus(p)).map(p=>p.person_id),d.players.filter(p=>eligible(p)&&[...ids,168650,...[15776,53874,131172,119057,19118,73998,123291],...[19521,17469,20823,136386,58138,141015,76623],...[5462,20720,26890,10559,95618,68823,54143,21284,395,19288,43436,17484,8755,186,16343,18139,135394,95100,76747,13392,168531,94785,89475,12981,3619,43233,3308,19472,202141,803,140143,17471,131439,41905,8396,264523,14396,20367]].includes(p.person_id)).map(p=>p.person_id));
  // A partial update does not clear the journal; a new attested global timestamp does.

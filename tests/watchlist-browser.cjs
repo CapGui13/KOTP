@@ -24,15 +24,17 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://127.0
  const button=page.locator('.kotp-watch-toggle');
  const desktopIds=()=>page.locator('#ranking tbody a').evaluateAll(as=>as.map(a=>+a.href.match(/players\/(\d+)#history/)[1]));
  const mobileIds=()=>page.locator('.mobile-player a').evaluateAll(as=>as.map(a=>+a.href.match(/players\/(\d+)#history/)[1]));
- eq(await page.locator('#ranking tbody tr').count(),rows.length);ok(await button.isHidden(),'public toggle hidden');
+ const starIds=()=>page.locator('.watchlist-star').evaluateAll(es=>es.map(e=>Number(e.closest('[data-player-id]').dataset.playerId)));
+ const marksBeforeRank=()=>page.locator('.updated-today').evaluateAll(es=>es.every(e=>e.closest('.rank-status')?.nextElementSibling?.classList.contains('rank-value')&&e.getBoundingClientRect().right<=e.closest('.rank-status').nextElementSibling.getBoundingClientRect().left+1));
+ eq(await page.locator('#ranking tbody tr').count(),rows.length);ok(await button.isHidden(),'public toggle hidden');eq(await starIds(),[]);eq(await page.locator('.updated-today').count(),0);
  await page.goto(home+'cfg/',{waitUntil:'load'});await page.locator('.kotp-dialog[open]').waitFor();await page.getByLabel('Token GitHub').fill(fakeToken);await page.getByRole('button',{name:'Enregistrer'}).click();await page.locator('.kotp-dialog[open]').waitFor({state:'hidden'});
- await button.waitFor({state:'visible'});eq(await button.getAttribute('aria-pressed'),'false');eq(await desktopIds(),rows.map(x=>+x.person_id));
- await button.click();eq(await button.getAttribute('aria-pressed'),'true');eq(await desktopIds(),expected);eq(await button.textContent(),'Classement complet');
+ await button.waitFor({state:'visible'});eq(await button.getAttribute('aria-pressed'),'false');eq(await desktopIds(),rows.map(x=>+x.person_id));eq(await starIds(),expected);ok(await marksBeforeRank(),'checks before ranks on desktop');
+ await button.click();eq(await button.getAttribute('aria-pressed'),'true');eq(await desktopIds(),expected);eq(await button.textContent(),'Classement complet');eq(await starIds(),[]);
  const rankBefore=await page.locator('#ranking tbody td.rank').allTextContents();eq(rankBefore,rows.filter(p=>watchIds.has(+p.person_id)).map(p=>String(p.rank)));
  await page.locator('#playerSearch').fill(rows.find(x=>watchIds.has(+x.person_id)).last_name);let searched=await desktopIds();ok(searched.length>=1&&searched.every(x=>watchIds.has(x)));await page.locator('#playerSearch').fill('not-a-player-in-browser-test');eq(await desktopIds(),[]);await page.locator('#playerSearch').fill('');eq(await desktopIds(),expected);
  await page.locator('thead th[data-key="ic"]').click();ok((await desktopIds()).every(x=>watchIds.has(x)));await page.locator('thead th[data-key="rank"]').click();eq(await desktopIds(),expected);
  await button.click();eq(await desktopIds(),rows.map(p=>+p.person_id));eq(await button.textContent(),'Watchlist');await button.click();eq(await desktopIds(),expected);
- for(const width of [430,390,360,320]){await page.setViewportSize({width,height:844});eq(await mobileIds(),expected);ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'no page overflow '+width);ok(await button.isVisible());for(const key of ['ic','pp_gained','peak_pp','rank']){await page.locator('#mobileSort').selectOption(key);ok((await mobileIds()).every(x=>watchIds.has(x)));ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));} }
+ for(const width of [430,390,360,320]){await page.setViewportSize({width,height:844});eq(await mobileIds(),expected);eq(await starIds(),[]);ok(await marksBeforeRank(),'checks before ranks on mobile '+width);ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'no page overflow '+width);ok(await button.isVisible());for(const key of ['ic','pp_gained','peak_pp','rank']){await page.locator('#mobileSort').selectOption(key);ok((await mobileIds()).every(x=>watchIds.has(x)));ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));} }
  // Toggling must never move the button or the first surviving player on-screen.
  // Deep mobile positions use window scroll, desktop uses the table's own scroll.
  const scrollState=()=>page.evaluate(()=>{
@@ -47,7 +49,7 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://127.0
  for(const [width,height] of [[320,568],[375,667],[390,844],[820,768],[1366,768]]){
   await page.setViewportSize({width,height});if(await button.getAttribute('aria-pressed')!=='true')await button.click();
   await page.evaluate(()=>{if(innerWidth<=760)window.scrollTo(0,0);else document.querySelector('.table-scroll').scrollTo(0,0)});await settle();
-  const topWatch=await scrollState();await button.click();await settle();let full=await scrollState();
+  const topWatch=await scrollState();await button.click();await settle();let full=await scrollState();eq((await starIds()).sort((a,b)=>a-b),[...expected].sort((a,b)=>a-b));ok(await marksBeforeRank(),'checks before ranks '+width);
   close(full.scroll,topWatch.scroll,'top scroll unchanged '+width);close(full.x,topWatch.x,'button x unchanged '+width);close(full.width,topWatch.width,'button width unchanged '+width);close(full.height,topWatch.height,'toolbar height unchanged '+width);close(full.buttonY,topWatch.buttonY,'button y unchanged '+width);
   await button.click();await settle();
   await page.evaluate(()=>{if(innerWidth<=760)scrollTo(0,2400);else document.querySelector('.table-scroll').scrollTo(70,1500)});await settle();
@@ -58,7 +60,7 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://127.0
  await page.setViewportSize({width:320,height:844});
  await page.evaluate(()=>window.scrollTo(0,0));await settle();
  await ctx.setOffline(true);await page.reload({waitUntil:'domcontentloaded'});await button.waitFor({state:'visible'});eq(await button.getAttribute('aria-pressed'),'false');eq(await mobileIds(),rows.map(p=>+p.person_id));await button.click();eq(await mobileIds(),expected);
- await ctx.setOffline(false);const other=await ctx.newPage();await other.goto(home+'cfg/',{waitUntil:'load'});await other.locator('.kotp-dialog[open]').waitFor();await other.getByRole('button',{name:'Supprimer le token'}).click();await button.waitFor({state:'hidden'});eq(await page.locator('.mobile-player').count(),rows.length);eq(await page.locator('.mobile-player a').count(),0);
+ await ctx.setOffline(false);const other=await ctx.newPage();await other.goto(home+'cfg/',{waitUntil:'load'});await other.locator('.kotp-dialog[open]').waitFor();await other.getByRole('button',{name:'Supprimer le token'}).click();await button.waitFor({state:'hidden'});eq(await page.locator('.mobile-player').count(),rows.length);eq(await page.locator('.mobile-player a').count(),0);eq(await starIds(),[]);eq(await page.locator('.updated-today').count(),0);
  await other.goto(home+'cfg/',{waitUntil:'load'});await other.getByLabel('Token GitHub').fill(newToken);await other.getByRole('button',{name:'Enregistrer'}).click();await button.waitFor({state:'visible'});eq(await button.getAttribute('aria-pressed'),'false');await button.click();eq(await mobileIds(),expected);
  eq(external,0);eq(errors,[]);await ctx.close();console.log(`PASS watchlist: ${checks} checks, ${chosen.length} configured active IDs, 4 mobile widths, offline, token removal and re-add, no external traffic.`);
  }finally{await browser.close();server.close()}

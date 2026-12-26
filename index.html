@@ -71,12 +71,12 @@ td.ic-cell{text-align:center}
  .brand{grid-column:1;grid-row:1;font-size:17px;overflow:hidden;text-overflow:ellipsis}
  .top-context{display:contents}
  .season-chip{grid-column:2;grid-row:1;justify-self:end;font-size:11px;padding:5px 9px}
- .top-pp-update{grid-column:1/-1;grid-row:2;display:flex;flex-direction:column;align-items:center;gap:1px;font-size:10px;text-align:center;white-space:nowrap;padding-bottom:3px}
+ .top-pp-update{grid-column:1/-1;grid-row:2;display:flex;flex-direction:column;align-items:flex-start;gap:1px;font-size:10px;text-align:left;white-space:nowrap;padding-bottom:3px}
  .pp-date-divider{display:none}
  .page{padding:0 7px;margin-top:7px}.table-scroll{max-height:calc(100vh - 138px)}
- /* A full-width search row keeps the admin controls on a left-aligned second row. */
+ /* Recherche pleine largeur, Watchlist à gauche et MAJ à droite. */
  .search-toolbar.kotp-has-token .search-wrap{flex:1 0 100%}
- .search-toolbar.kotp-has-token .kotp-manual{margin-left:0}
+ .search-toolbar.kotp-has-token .kotp-manual{flex:1 0 100%;justify-content:space-between;margin-left:0}
 }
 @media(max-width:340px){.brand-long{display:none}}
 

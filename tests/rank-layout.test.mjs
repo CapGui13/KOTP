@@ -19,3 +19,8 @@ test('la coche disparaît uniquement quand les rangs doubles sont affichés, mai
  assert.match(page,/function usesDualRanks\(key\)\{return !\['rank','pp_total'\]\.includes\(key\);\}/);
  assert.match(page,/class="rank-general">\('\+general\+'\)<\/span>/);
 });
+test('en mobile les dates sont à gauche et les deux boutons aux extrémités de leur ligne',()=>{
+ assert.match(css,/\.top-pp-update\{grid-column:1\/-1;grid-row:2;display:flex;flex-direction:column;align-items:flex-start;[^}]*text-align:left/);
+ assert.match(css,/\.search-toolbar\.kotp-has-token \.search-wrap\{flex:1 0 100%\}/);
+ assert.match(css,/\.search-toolbar\.kotp-has-token \.kotp-manual\{flex:1 0 100%;justify-content:space-between;margin-left:0\}/);
+});

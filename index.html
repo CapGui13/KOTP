@@ -142,15 +142,15 @@ td.ic-cell{text-align:center}
 .iv-badge svg{width:10px;height:10px;display:block;flex:none;fill:currentColor}
 .updated-today{display:inline-flex;flex:0 0 auto;align-items:center;color:#21775f;line-height:1;transform:translateX(-3px)}
 .updated-today svg{width:12px;height:12px;display:block}
-/* Marqueurs admin : largeur constante du rang et de l'étoile dans les deux vues. */
+/* Rang : même largeur dans tous les tris ; le rang secondaire remplace la coche. */
 .rank-line{display:inline-flex;align-items:center;justify-content:center;gap:3px;white-space:nowrap;line-height:1.15}
 .rank-status{display:inline-flex;align-items:center;justify-content:center;flex:0 0 12px;width:12px;height:12px}
 .watchlist-star-slot{display:inline-flex;align-items:center;justify-content:center;flex:0 0 12px;width:12px;height:12px}
 .watchlist-star{display:inline-flex;color:#a86f08;line-height:1}
 .watchlist-star svg{width:12px;height:12px;display:block;fill:currentColor}
-#ranking.admin-marks col:first-child{width:62px!important}
-#ranking.admin-marks.dual-ranks col:first-child{width:92px!important}
-#ranking.admin-marks td.rank{padding-left:4px;padding-right:4px}
+#ranking col:first-child{width:62px!important}
+#ranking td.rank{padding-left:4px;padding-right:4px}
+.dual-ranks .rank-status{display:none}
 
 .iv-n{background:#eee8f8;color:#73539e;border-color:#d8cbea}
 .iv-p{background:#edf0f3;color:#202938;border-color:#d1d6dd}
@@ -174,18 +174,13 @@ td.ic-cell{text-align:center}
 }
 
 /* Le rang secondaire ne dépend ni de la recherche ni du sens du tri. */
-.rank-pair{display:inline-flex;align-items:baseline;justify-content:center;gap:4px;white-space:nowrap;line-height:1.15}
+.rank-pair{display:inline-flex;align-items:baseline;justify-content:center;gap:3px;white-space:nowrap;line-height:1.15;font-size:13px}
 .rank-criterion{color:#315a7c;font-weight:850}
 .rank-general{color:#7d8c9a;font-size:10px;font-weight:650}
-#ranking.dual-ranks col:first-child{width:78px!important}
-#ranking.dual-ranks td.rank{padding-left:4px;padding-right:4px}
 @media(max-width:760px){
- .mobile-ranking.dual-ranks .mobile-rank{flex-basis:60px;font-size:13px}
- .mobile-ranking.dual-ranks .rank-pair{gap:3px}
- .mobile-ranking.dual-ranks .rank-general{font-size:10px}
- .mobile-ranking.admin-marks .mobile-rank{flex-basis:40px}
- .mobile-ranking.admin-marks.dual-ranks .mobile-rank{flex-basis:74px}
-
+ .mobile-ranking .mobile-rank{flex-basis:54px}
+ .mobile-ranking .rank-pair{gap:3px}
+ .mobile-ranking .rank-general{font-size:10px}
 }
 
 /* Peak PP : record de carrière, à distinguer du total courant. */
@@ -243,7 +238,7 @@ td.peak-cell{border-left:1px solid #e9eef3;text-align:center;color:#718398;font-
 </div>
 <div class="mobile-ranking" id="mobileRanking" aria-label="Classement des joueurs"></div>
 <div class="table-scroll"><table id="ranking">
-<colgroup><col style="width:52px"><col style="width:270px"><col style="width:220px"><col style="width:78px"><col style="width:98px"><col style="width:100px"><col style="width:100px"><col style="width:110px"><col style="width:100px"></colgroup>
+<colgroup><col style="width:62px"><col style="width:270px"><col style="width:220px"><col style="width:78px"><col style="width:98px"><col style="width:100px"><col style="width:100px"><col style="width:110px"><col style="width:100px"></colgroup>
 <thead><tr>
 <th class="left-head" rowspan="2" data-key="rank" role="button" tabindex="0">#</th>
 <th class="left-head" rowspan="2" data-key="display_name" role="button" tabindex="0">Joueur</th>
@@ -477,7 +472,7 @@ function reorderRows(container,ordered,ranks,key,mobile){
   const row=byId.get(Number(r.person_id));
   if(renderedSortKey!==key){
    const cell=row.querySelector(rankSelector);
-   // Conserver la coche et son emplacement : seul le texte/rang change.
+   // Conserver la coche dans le DOM : la classe dual-ranks la masque sans décalage.
    const value=cell.querySelector('.rank-value')||cell;
    value.innerHTML=rankHtml(r,ranks,key,mobile);
   }

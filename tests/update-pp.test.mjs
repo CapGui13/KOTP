@@ -339,7 +339,7 @@ test('Coche admin : journal persistant entre deux MAJ globales',async()=>{
   }
  }
  const eligible=p=>p.license_status==='active'&&Number(p.series_season_id)===Number(d.season.id)&&/^(?:1[NPKCT]H?|[234](?:PR|[PKCT])H?|2MH|2H|3H|NC)$/.test(String(p.series||''));
- if(Number(d.season.id)===38&&Date.parse(d.province.last_pp_update_at)===Date.parse(reference))assert.deepEqual(d.players.filter(p=>actualUi.verificationStatus(p)).map(p=>p.person_id),d.players.filter(p=>eligible(p)&&[...ids,168650,...[15776,53874,131172,119057,19118,73998,123291],...[19521,17469,20823,136386,58138,141015,76623],...[5462,20720,26890,10559,95618,68823,54143,21284,395,19288,43436,17484,8755,186,16343,18139,135394,95100,76747,13392,168531,94785,89475,12981,3619,43233,3308,19472,202141,803,140143,17471,131439,41905,8396,264523,14396,20367]].includes(p.person_id)).map(p=>p.person_id));
+ if(Number(d.season.id)===38&&Date.parse(d.province.last_pp_update_at)===Date.parse(reference))assert.deepEqual(d.players.filter(p=>actualUi.verificationStatus(p)).map(p=>p.person_id),d.players.filter(p=>eligible(p)&&[...ids,168650,19313,22533,98484,139874,...[15776,53874,131172,119057,19118,73998,123291],...[19521,17469,20823,136386,58138,141015,76623],...[5462,20720,26890,10559,95618,68823,54143,21284,395,19288,43436,17484,8755,186,16343,18139,135394,95100,76747,13392,168531,94785,89475,12981,3619,43233,3308,19472,202141,803,140143,17471,131439,41905,8396,264523,14396,20367]].includes(p.person_id)).map(p=>p.person_id));
  // A partial update does not clear the journal; a new attested global timestamp does.
  historical.province.last_partial_pp_update_at='2026-12-23T09:00:00Z';
  assert.equal(historical.players.filter(p=>ui.verificationStatus(p)).length,118);
@@ -382,4 +382,13 @@ test('les IDs de watchlist sont valides et uniques dans le snapshot',async()=>{
  const ids=new Set(d.players.map(p=>Number(p.person_id)));
  assert.ok(d.watchlist.length>0);assert.equal(new Set(d.watchlist).size,d.watchlist.length);
  assert.ok(d.watchlist.every(id=>Number.isSafeInteger(id)&&ids.has(id)));
+});
+
+test('Lot manuel du 26 décembre : quatre PP confirmés et cochés',async()=>{
+ const page=await readFile(new URL('../index.html',import.meta.url),'utf8'),d=parseEmbedded(page).data;
+ if(Number(d.season.id)!==38||d.province.last_pp_update_at!=='2026-12-07T17:53:50.062Z')return;
+ const rows=[[19313,257,-64,8,201],[139874,205,-51,29,183],[98484,195,-48,7,154],[22533,125,-31,0,94]];
+ for(const [id,b,w,g,t] of rows){const p=d.players.find(p=>p.person_id===id);assert.deepEqual([p.pp_base,p.pp_withdrawal,p.pp_gained,p.pp_total,p.pp_season],[b,w,g,t,g+w]);}
+ const marker=page.match(/'2026-12-26':\{season:38,globalAt:[^,]+,pp:(\[[^\]]+\]),license:/);
+ assert(marker);assert.deepEqual(JSON.parse(marker[1]),[19313,22533,98484,139874]);
 });

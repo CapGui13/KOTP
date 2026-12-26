@@ -25,10 +25,11 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://127.0
  const desktopIds=()=>page.locator('#ranking tbody a').evaluateAll(as=>as.map(a=>+a.href.match(/players\/(\d+)#history/)[1]));
  const mobileIds=()=>page.locator('.mobile-player a').evaluateAll(as=>as.map(a=>+a.href.match(/players\/(\d+)#history/)[1]));
  const starIds=()=>page.locator('.watchlist-star').evaluateAll(es=>es.map(e=>Number(e.closest('[data-player-id]').dataset.playerId)));
- const marksBeforeRank=()=>page.locator('.updated-today').evaluateAll(es=>es.every(e=>e.closest('.rank-status')?.nextElementSibling?.classList.contains('rank-value')&&e.getBoundingClientRect().right<=e.closest('.rank-status').nextElementSibling.getBoundingClientRect().left+1));
+ const marksBeforeRank=()=>page.locator('.updated-today').evaluateAll(es=>es.every(e=>{const slot=e.closest('.rank-status'),value=slot?.nextElementSibling;return value?.classList.contains('rank-value')&&e.getBoundingClientRect().right<=value.getBoundingClientRect().left+1&&Math.abs(e.getBoundingClientRect().left-slot.getBoundingClientRect().left+3)<1;}));
+ const starsAfterSeries=()=>page.locator('.watchlist-star').evaluateAll(es=>es.every(e=>{const preceding=e.closest('.watchlist-star-slot')?.previousElementSibling;return preceding?.classList.contains('iv-badge')&&e.getBoundingClientRect().left>=preceding.getBoundingClientRect().right-1;}));
  eq(await page.locator('#ranking tbody tr').count(),rows.length);ok(await button.isHidden(),'public toggle hidden');eq(await starIds(),[]);eq(await page.locator('.updated-today').count(),0);
  await page.goto(home+'cfg/',{waitUntil:'load'});await page.locator('.kotp-dialog[open]').waitFor();await page.getByLabel('Token GitHub').fill(fakeToken);await page.getByRole('button',{name:'Enregistrer'}).click();await page.locator('.kotp-dialog[open]').waitFor({state:'hidden'});
- await button.waitFor({state:'visible'});eq(await button.getAttribute('aria-pressed'),'false');eq(await desktopIds(),rows.map(x=>+x.person_id));eq(await starIds(),expected);ok(await marksBeforeRank(),'checks before ranks on desktop');
+ await button.waitFor({state:'visible'});eq(await button.getAttribute('aria-pressed'),'false');eq(await desktopIds(),rows.map(x=>+x.person_id));eq(await starIds(),expected);ok(await starsAfterSeries(),'stars after series on desktop');ok(await marksBeforeRank(),'checks shifted before ranks on desktop');
  const fullMarkers=await page.locator('.updated-today').count();
  // The sorted row and verification icon remain the same DOM nodes, including
  // when criterion rank and general rank are both shown.
@@ -55,7 +56,7 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://127.0
  for(const [width,height] of [[320,568],[375,667],[390,844],[820,768],[1366,768]]){
   await page.setViewportSize({width,height});if(await button.getAttribute('aria-pressed')!=='true')await button.click();
   await page.evaluate(()=>{if(innerWidth<=760)window.scrollTo(0,0);else document.querySelector('.table-scroll').scrollTo(0,0)});await settle();
-  const topWatch=await scrollState();await button.click();await settle();let full=await scrollState();eq((await starIds()).sort((a,b)=>a-b),[...expected].sort((a,b)=>a-b));ok(await marksBeforeRank(),'checks before ranks '+width);
+  const topWatch=await scrollState();await button.click();await settle();let full=await scrollState();eq((await starIds()).sort((a,b)=>a-b),[...expected].sort((a,b)=>a-b));ok(await marksBeforeRank(),'checks shifted before ranks '+width);ok(await starsAfterSeries(),'stars after series '+width);
   close(full.scroll,topWatch.scroll,'top scroll unchanged '+width);close(full.x,topWatch.x,'button x unchanged '+width);close(full.width,topWatch.width,'button width unchanged '+width);close(full.height,topWatch.height,'toolbar height unchanged '+width);close(full.buttonY,topWatch.buttonY,'button y unchanged '+width);
   await button.click();await settle();
   await page.evaluate(()=>{if(innerWidth<=760)scrollTo(0,2400);else document.querySelector('.table-scroll').scrollTo(70,1500)});await settle();

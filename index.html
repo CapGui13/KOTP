@@ -128,7 +128,7 @@ td.ic-cell{text-align:center}
 .player-badges:empty{display:none}
 .iv-badge{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;gap:2px;white-space:nowrap;vertical-align:1px;padding:2px 6px;border-radius:4px;font-size:10.5px;font-weight:900;line-height:1.35;border:1px solid;min-width:28px}
 .iv-badge svg{width:10px;height:10px;display:block;flex:none;fill:currentColor}
-.updated-today{display:inline-flex;flex:0 0 auto;align-items:center;color:#21775f;line-height:1}
+.updated-today{display:inline-flex;flex:0 0 auto;align-items:center;color:#21775f;line-height:1;transform:translateX(-3px)}
 .updated-today svg{width:12px;height:12px;display:block}
 /* Marqueurs admin : largeur constante du rang et de l'étoile dans les deux vues. */
 .rank-line{display:inline-flex;align-items:center;justify-content:center;gap:3px;white-space:nowrap;line-height:1.15}
@@ -378,7 +378,7 @@ function rowHtml(r,ranks){
  const net=Number(r.pp_season)||0, gained=Number(r.pp_gained)||0;
  return `<tr data-player-id="${Number(r.person_id)}">
  <td class="rank">${rankWithMarker(r,ranks,sortKey)}</td>
- <td class="player"><span class="player-line"><span class="player-name">${historyName(r,shownName)}</span><span class="player-badges">${watchlistMarker(r)}${ivBadge(r)}</span></span></td>
+ <td class="player"><span class="player-line"><span class="player-name">${historyName(r,shownName)}</span><span class="player-badges">${ivBadge(r)}${watchlistMarker(r)}</span></span></td>
  <td class="club" title="${esc(r.club_name)}">${esc(r.club_name)}</td>
  <td class="ic-cell"><span class="ic ${icClass(Number(r.ic)||0)}">IC ${num(r.ic)}</span></td>
  <td class="num">${num(r.pp_base)}</td>
@@ -397,7 +397,7 @@ function mobileRowHtml(r,ranks){
   <div class="mobile-card-main">
    <span class="mobile-primary">
     <span class="mobile-rank">${rankWithMarker(r,ranks,sortKey,true)}</span>
-    <span class="mobile-identity"><span class="mobile-name"><span class="mobile-name-text" title="${esc(displayName(r))}">${historyName(r,shownName)}</span>${watchlistMarker(r)}<span class="ic ${icClass(Number(r.ic)||0)} mobile-name-ic">IC ${num(r.ic)}</span></span><span class="mobile-club-line"><span class="mobile-club" title="${esc(r.club_name)}">${esc(r.club_name)}</span>${ivBadge(r)}</span></span>
+    <span class="mobile-identity"><span class="mobile-name"><span class="mobile-name-text" title="${esc(displayName(r))}">${historyName(r,shownName)}</span><span class="ic ${icClass(Number(r.ic)||0)} mobile-name-ic">IC ${num(r.ic)}</span></span><span class="mobile-club-line"><span class="mobile-club" title="${esc(r.club_name)}">${esc(r.club_name)}</span>${ivBadge(r)}${watchlistMarker(r)}</span></span>
     <span class="mobile-score"><strong class="total ${totalClass(r.pp_total)}">${num(r.pp_total)} <span class="mobile-score-unit">PP</span></strong></span>
    </span>
    <span class="mobile-secondary">

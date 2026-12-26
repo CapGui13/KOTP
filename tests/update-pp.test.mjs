@@ -161,7 +161,7 @@ test('IV desktop et mobile : position, pictogramme, absence de classement fictif
  assert.match(badge,/1<svg/);
  assert.equal(render({ic:77}),'');
  assert.equal(render({series:'1K',series_season_id:37}),'');
- assert.ok(page.includes('class="player-name">${historyName(r,shownName)}</span><span class="player-badges">${watchlistMarker(r)}${ivBadge(r)}'));
+ assert.ok(page.includes('class="player-name">${historyName(r,shownName)}</span><span class="player-badges">${ivBadge(r)}${watchlistMarker(r)}'));
  assert.ok(page.includes('class="mobile-club" title="${esc(r.club_name)}">${esc(r.club_name)}</span>${ivBadge(r)}'));
 });
 
@@ -333,7 +333,7 @@ test('Coche admin : journal persistant entre deux MAJ globales',async()=>{
    const adminHtml=actualUi.row(player,true,mobile);assert.equal(adminHtml.includes('class="watchlist-star"'),watchSet.has(+player.person_id));
    assert.equal(adminHtml.includes('class="rank-status"><span class="updated-today"'),!!actualUi.verificationStatus(player));
    if(watchSet.has(+player.person_id)){
-    assert.match(adminHtml,mobile?/mobile-name-text[^]*?watchlist-star[^]*?mobile-name-ic/:/player-name[^]*?player-badges[^]*?watchlist-star/);
+    assert.match(adminHtml,mobile?/mobile-club-line[^]*?iv-badge[^]*?watchlist-star/:/player-name[^]*?player-badges[^]*?iv-badge[^]*?watchlist-star/);
     actualUi.watch(true);const filtered=actualUi.row(player,true,mobile);assert.doesNotMatch(filtered,/class="watchlist-star"/);assert.match(filtered,/class="watchlist-star-slot">/);actualUi.watch(false);
    }
   }

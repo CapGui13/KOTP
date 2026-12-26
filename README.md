@@ -42,7 +42,7 @@ En mode admin uniquement, une coche avant le rang indique les fiches vérifiées
 
 ### Watchlist
 
-La sélection est intégrée au snapshot par identifiants joueur dans `watchlist`. Elle est mémorisée naturellement lors des mises à jour PP. Le bouton Watchlist apparaît uniquement en mode administrateur (token enregistré). Le classement complet est affiché par défaut au chargement ; les joueurs de la sélection portent une étoile à côté du nom uniquement en mode admin, dans le classement complet. Les rangs demeurent ceux du classement général. La sélection est lisible dans le code source public, mais n’est pas signalée dans l’interface publique.
+La sélection est intégrée au snapshot par identifiants joueur dans `watchlist`. Elle est mémorisée naturellement lors des mises à jour PP. Le bouton Watchlist apparaît uniquement en mode administrateur (token enregistré). Le classement complet est affiché par défaut au chargement ; les joueurs de la sélection portent une étoile après le cartouche de série uniquement en mode admin, dans le classement complet. Les rangs demeurent ceux du classement général. La sélection est lisible dans le code source public, mais n’est pas signalée dans l’interface publique.
 
 ### Fluidité des tris
 

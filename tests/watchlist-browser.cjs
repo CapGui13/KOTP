@@ -1,0 +1,41 @@
+'use strict';
+// Browser-only local recipe. No network except the loopback server and a synthetic GitHub GET.
+// The configured membership is read from the same public snapshot as the ranking.
+const assert=require('node:assert/strict'),http=require('node:http'),path=require('node:path'),fs=require('node:fs');
+const {chromium,devices}=require('playwright');
+const root=path.resolve(__dirname,'..');const data=JSON.parse(fs.readFileSync(path.join(root,'index.html'),'utf8').match(/const EMBEDDED_DATA=(.*?);\n/)[1]);
+const rows=data.players.filter(p=>p.license_status==='active'&&+p.series_season_id===+data.season.id&&/^1[NPKCT]H?$/.test(p.series)).sort((a,b)=>a.rank-b.rank);
+const chosen=data.watchlist;
+const watchIds=new Set(chosen.map(Number));assert.equal(watchIds.size,chosen.length);assert.equal(rows.filter(p=>watchIds.has(+p.person_id)).length,chosen.length);
+const expected=rows.filter(p=>watchIds.has(+p.person_id)).map(p=>+p.person_id);
+const fakeToken='synthetic-recipe-token-only',newToken='synthetic-recipe-token-renewed';
+const types={'.html':'text/html; charset=utf-8','.mjs':'text/javascript; charset=utf-8','.js':'text/javascript; charset=utf-8','.png':'image/png','.webmanifest':'application/manifest+json'};
+const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://127.0.0.1');if(!u.pathname.startsWith('/KOTP/'))return res.writeHead(404).end();let f=path.resolve(root,decodeURIComponent(u.pathname.slice(6)));if(f!==root&&!f.startsWith(root+path.sep))return res.writeHead(403).end();try{if(fs.statSync(f).isDirectory())f=path.join(f,'index.html');res.writeHead(200,{'content-type':types[path.extname(f)]||'application/octet-stream'});fs.createReadStream(f).pipe(res)}catch{res.writeHead(404).end()}});
+(async()=>{await new Promise(r=>server.listen(0,'127.0.0.1',r));const home=`http://127.0.0.1:${server.address().port}/KOTP/`,origin=new URL(home).origin;
+ const browser=await chromium.launch({headless:true,...(process.env.PW_EXECUTABLE?{executablePath:process.env.PW_EXECUTABLE}:{}),args:['--no-sandbox']});
+ let checks=0;
+ function eq(a,b){assert.deepEqual(a,b);checks++}
+ function ok(x,msg){assert.ok(x,msg);checks++}
+ try{
+ const ctx=await browser.newContext({viewport:{width:1366,height:768}});let external=0,errors=[];
+ await ctx.route('**/*',r=>{if(new URL(r.request().url()).origin!==origin){external++;return r.abort('blockedbyclient')}return r.continue()});
+ await ctx.addInitScript(()=>{const original=window.fetch;window.__mockGitHub=[];window.fetch=async (url,options={})=>{if(String(url).startsWith('https://api.github.com/')){window.__mockGitHub.push(options.method||'GET');if((options.method||'GET')==='GET'&&new URL(url).pathname.endsWith('/actions/workflows/update-pp.yml'))return new Response('{}',{status:200,headers:{'Content-Type':'application/json'}});throw Error('Blocked synthetic API');}return original(url,options);};});
+ const page=await ctx.newPage();page.on('pageerror',e=>errors.push(e.message));await page.goto(home,{waitUntil:'load'});await page.waitForFunction(()=>navigator.serviceWorker.controller!==null);
+ const button=page.locator('.kotp-watch-toggle');
+ const desktopIds=()=>page.locator('#ranking tbody a').evaluateAll(as=>as.map(a=>+a.href.match(/players\/(\d+)#history/)[1]));
+ const mobileIds=()=>page.locator('.mobile-player a').evaluateAll(as=>as.map(a=>+a.href.match(/players\/(\d+)#history/)[1]));
+ eq(await page.locator('#ranking tbody tr').count(),rows.length);ok(await button.isHidden(),'public toggle hidden');
+ await page.goto(home+'cfg/',{waitUntil:'load'});await page.locator('.kotp-dialog[open]').waitFor();await page.getByLabel('Token GitHub').fill(fakeToken);await page.getByRole('button',{name:'Enregistrer'}).click();await page.locator('.kotp-dialog[open]').waitFor({state:'hidden'});
+ await button.waitFor({state:'visible'});eq(await button.getAttribute('aria-pressed'),'false');eq(await desktopIds(),rows.map(x=>+x.person_id));
+ await button.click();eq(await button.getAttribute('aria-pressed'),'true');eq(await desktopIds(),expected);eq(await button.textContent(),'Classement complet');
+ const rankBefore=await page.locator('#ranking tbody td.rank').allTextContents();eq(rankBefore,rows.filter(p=>watchIds.has(+p.person_id)).map(p=>String(p.rank)));
+ await page.locator('#playerSearch').fill(rows.find(x=>watchIds.has(+x.person_id)).last_name);let searched=await desktopIds();ok(searched.length>=1&&searched.every(x=>watchIds.has(x)));await page.locator('#playerSearch').fill('not-a-player-in-browser-test');eq(await desktopIds(),[]);await page.locator('#playerSearch').fill('');eq(await desktopIds(),expected);
+ await page.locator('thead th[data-key="ic"]').click();ok((await desktopIds()).every(x=>watchIds.has(x)));await page.locator('thead th[data-key="rank"]').click();eq(await desktopIds(),expected);
+ await button.click();eq(await desktopIds(),rows.map(p=>+p.person_id));eq(await button.textContent(),'Watchlist');await button.click();eq(await desktopIds(),expected);
+ for(const width of [430,390,360,320]){await page.setViewportSize({width,height:844});eq(await mobileIds(),expected);ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'no page overflow '+width);ok(await button.isVisible());for(const key of ['ic','pp_gained','peak_pp','rank']){await page.locator('#mobileSort').selectOption(key);ok((await mobileIds()).every(x=>watchIds.has(x)));ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));} }
+ await ctx.setOffline(true);await page.reload({waitUntil:'domcontentloaded'});await button.waitFor({state:'visible'});eq(await button.getAttribute('aria-pressed'),'false');eq(await mobileIds(),rows.map(p=>+p.person_id));await button.click();eq(await mobileIds(),expected);
+ await ctx.setOffline(false);const other=await ctx.newPage();await other.goto(home+'cfg/',{waitUntil:'load'});await other.locator('.kotp-dialog[open]').waitFor();await other.getByRole('button',{name:'Supprimer le token'}).click();await button.waitFor({state:'hidden'});eq(await page.locator('.mobile-player').count(),rows.length);eq(await page.locator('.mobile-player a').count(),0);
+ await other.goto(home+'cfg/',{waitUntil:'load'});await other.getByLabel('Token GitHub').fill(newToken);await other.getByRole('button',{name:'Enregistrer'}).click();await button.waitFor({state:'visible'});eq(await button.getAttribute('aria-pressed'),'false');await button.click();eq(await mobileIds(),expected);
+ eq(external,0);eq(errors,[]);await ctx.close();console.log(`PASS watchlist: ${checks} checks, ${chosen.length} configured active IDs, 4 mobile widths, offline, token removal and re-add, no external traffic.`);
+ }finally{await browser.close();server.close()}
+})().catch(err=>{console.error(err.message);process.exitCode=1;server.close()});

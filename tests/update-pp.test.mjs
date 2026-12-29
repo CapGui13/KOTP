@@ -407,3 +407,12 @@ test('Lot manuel du 29 décembre : six fiches, deux gains de 3 PP',async()=>{
  assert(marker);assert.deepEqual(JSON.parse(marker[1]),[9222,34535,81504,123262,125454,170204]);
  assert.equal(d.province.last_update_scope.type,'pp-partial');assert.equal(d.count,391);
 });
+
+test('Métadonnées du 29 décembre : 49 fiches documentées et trois bilans historiques récupérés',async()=>{
+ const page=await readFile(new URL('../index.html',import.meta.url),'utf8'),d=parseEmbedded(page).data;
+ if(Number(d.season.id)!==38||d.province.last_pp_update_at!=='2026-12-07T17:53:50.062Z')return;
+ assert.equal(d.players.length,391);
+ for(const p of d.players){assert.equal(p.metadata_verified,true);assert.ok(['female','male'].includes(p.gender));assert.ok(p.age_category&&p.senior_status);}
+ for(const [name,rank,net] of [['DUMON',6,-6],['ISOARD',7,73],['LAUGIER',69,-35]]){const p=d.players.find(p=>p.rank===rank);assert.equal(p.last_name,name);assert.equal(p.previous_season_net,net);const h=p.pp_history.find(h=>h.season_id===37);assert.equal(h.gained+h.withdrawal,net);}
+ assert.equal(d.players.filter(p=>p.rank!=null&&p.previous_season_net==null).length,49);
+});

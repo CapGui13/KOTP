@@ -414,5 +414,12 @@ test('Métadonnées du 29 décembre : 49 fiches documentées et trois bilans his
  assert.equal(d.players.length,391);
  for(const p of d.players){assert.equal(p.metadata_verified,true);assert.ok(['female','male'].includes(p.gender));assert.ok(p.age_category&&p.senior_status);}
  for(const [name,rank,net] of [['DUMON',6,-6],['ISOARD',7,73],['LAUGIER',69,-35]]){const p=d.players.find(p=>p.rank===rank);assert.equal(p.last_name,name);assert.equal(p.previous_season_net,net);const h=p.pp_history.find(h=>h.season_id===37);assert.equal(h.gained+h.withdrawal,net);}
- assert.equal(d.players.filter(p=>p.rank!=null&&p.previous_season_net==null).length,49);
+ assert.deepEqual(d.players.filter(p=>p.rank!=null&&p.previous_season_net==null).map(p=>p.person_id),[31543]);
+});
+
+test('Bilans historiques PP 2025/2026 : relevés manuels du 29 décembre',async()=>{
+ const page=await readFile(new URL('../index.html',import.meta.url),'utf8'),d=parseEmbedded(page).data;
+ if(Number(d.season.id)!==38||d.province.last_pp_update_at!=='2026-12-07T17:53:50.062Z')return;
+ const rows=[[113137,0,0,0,0],[41730,6,-1,0,5],[19184,9,-2,0,7],[19176,9,-2,0,7],[19531,9,-2,0,7],[8545,15,-3,0,12],[123249,18,-4,0,14],[7911,27,-6,0,21],[37851,33,-8,0,25],[1276,33,-8,0,25],[19022,41,-10,0,31],[50636,45,-11,0,34],[89261,45,-11,0,34],[76739,48,-12,0,36],[20915,48,-12,0,36],[212714,51,-12,0,39],[6915,51,-12,0,39],[6648,64,-16,0,48],[8127,66,-16,0,50],[13496,67,-16,0,51],[19248,114,-28,0,86],[47761,68,-17,0,51],[15495,75,-18,0,57],[19217,81,-20,0,61],[2640,85,-21,0,64],[11670,87,-21,0,66],[24963,88,-22,0,66],[19261,93,-23,0,70],[20713,91,-22,0,69],[37469,97,-24,0,73],[27931,99,-24,0,75],[16358,98,-24,0,74],[7971,114,-28,0,86],[16226,116,-29,0,87],[19686,108,-27,7,88],[37429,136,-34,0,102],[19582,141,-35,0,106],[43283,82,-20,44,106],[54903,134,-33,6,107],[5347,112,-28,13,97],[48083,119,-29,9,99],[13146,127,-31,19,115],[19149,155,-38,0,117],[9365,124,-31,21,114],[139199,159,-39,0,120],[20706,127,-31,27,123],[19521,121,-30,9,100],[16685,111,-27,0,84]];
+ for(const [id,b,w,g,t] of rows){const p=d.players.find(p=>p.person_id===id);assert.equal(p.pp_base,t);assert.equal(p.previous_season_net,w+g);assert.equal(p.previous_status,'ok');assert.deepEqual(p.pp_history.filter(h=>h.season_id===37),[{season_id:37,pp:b,withdrawal:w,gained:g,total:t,missing:false}]);assert.equal(b+w+g,t);}
 });

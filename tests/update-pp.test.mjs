@@ -339,7 +339,7 @@ test('Coche admin : journal persistant entre deux MAJ globales',async()=>{
   }
  }
  const eligible=p=>p.license_status==='active'&&Number(p.series_season_id)===Number(d.season.id)&&/^(?:1[NPKCT]H?|[234](?:PR|[PKCT])H?|2MH|2H|3H|NC)$/.test(String(p.series||''));
- if(Number(d.season.id)===38&&Date.parse(d.province.last_pp_update_at)===Date.parse(reference))assert.deepEqual(d.players.filter(p=>actualUi.verificationStatus(p)).map(p=>p.person_id),d.players.filter(p=>eligible(p)&&[...ids,168650,7296,19119,19160,19313,22533,76725,98484,139874,169872,9222,34535,81504,123262,125454,170204,...[15776,53874,131172,119057,19118,73998,123291],...[19521,17469,20823,136386,58138,141015,76623],...[5462,20720,26890,10559,95618,68823,54143,21284,395,19288,43436,17484,8755,186,16343,18139,135394,95100,76747,13392,168531,94785,89475,12981,3619,43233,3308,19472,202141,803,140143,17471,131439,41905,8396,264523,14396,20367]].includes(p.person_id)).map(p=>p.person_id));
+ if(Number(d.season.id)===38&&Date.parse(d.province.last_pp_update_at)===Date.parse(reference))assert.deepEqual(d.players.filter(p=>actualUi.verificationStatus(p)).map(p=>p.person_id),d.players.filter(p=>eligible(p)&&[...ids,168650,7296,19119,19160,19313,22533,76725,98484,139874,169872,9222,34535,81504,123262,125454,170204,...[13588,15509,19218,28734,49072,105397,125599,131790,131892,134038,137711,170073,182583,200285],...[15776,53874,131172,119057,19118,73998,123291],...[19521,17469,20823,136386,58138,141015,76623],...[5462,20720,26890,10559,95618,68823,54143,21284,395,19288,43436,17484,8755,186,16343,18139,135394,95100,76747,13392,168531,94785,89475,12981,3619,43233,3308,19472,202141,803,140143,17471,131439,41905,8396,264523,14396,20367]].includes(p.person_id)).map(p=>p.person_id));
  // A partial update does not clear the journal; a new attested global timestamp does.
  historical.province.last_partial_pp_update_at='2026-12-23T09:00:00Z';
  assert.equal(historical.players.filter(p=>ui.verificationStatus(p)).length,118);
@@ -397,7 +397,7 @@ test('Lot manuel du 26 décembre : neuf PP confirmés et cochés',async()=>{
 test('Lot manuel du 29 décembre : six fiches, deux gains de 3 PP',async()=>{
  const page=await readFile(new URL('../index.html',import.meta.url),'utf8'),d=parseEmbedded(page).data;
  if(Number(d.season.id)!==38||d.province.last_pp_update_at!=='2026-12-07T17:53:50.062Z')return;
- const rows=[[170204,277,-69,0,208,167],[34535,274,-68,1,207,168],[9222,274,-68,0,206,169],[123262,220,-55,44,209,166],[81504,234,-58,27,203,171],[125454,265,-66,0,199,175]];
+ const rows=[[170204,277,-69,0,208,167],[34535,274,-68,1,207,168],[9222,274,-68,0,206,169],[123262,220,-55,44,209,166],[81504,234,-58,27,203,171],[125454,265,-66,0,199,176]];
  for(const [id,b,w,g,t,r] of rows){
   const p=d.players.find(p=>p.person_id===id);
   assert.deepEqual([p.pp_base,p.pp_withdrawal,p.pp_gained,p.pp_total,p.pp_season,p.rank],[b,w,g,t,w+g,r]);
@@ -422,4 +422,23 @@ test('Bilans historiques PP 2025/2026 : relevés manuels du 29 décembre',async(
  if(Number(d.season.id)!==38||d.province.last_pp_update_at!=='2026-12-07T17:53:50.062Z')return;
  const rows=[[113137,0,0,0,0],[41730,6,-1,0,5],[19184,9,-2,0,7],[19176,9,-2,0,7],[19531,9,-2,0,7],[8545,15,-3,0,12],[123249,18,-4,0,14],[7911,27,-6,0,21],[37851,33,-8,0,25],[1276,33,-8,0,25],[19022,41,-10,0,31],[50636,45,-11,0,34],[89261,45,-11,0,34],[76739,48,-12,0,36],[20915,48,-12,0,36],[212714,51,-12,0,39],[6915,51,-12,0,39],[6648,64,-16,0,48],[8127,66,-16,0,50],[13496,67,-16,0,51],[19248,114,-28,0,86],[47761,68,-17,0,51],[15495,75,-18,0,57],[19217,81,-20,0,61],[2640,85,-21,0,64],[11670,87,-21,0,66],[24963,88,-22,0,66],[19261,93,-23,0,70],[20713,91,-22,0,69],[37469,97,-24,0,73],[27931,99,-24,0,75],[16358,98,-24,0,74],[7971,114,-28,0,86],[16226,116,-29,0,87],[19686,108,-27,7,88],[37429,136,-34,0,102],[19582,141,-35,0,106],[43283,82,-20,44,106],[54903,134,-33,6,107],[5347,112,-28,13,97],[48083,119,-29,9,99],[13146,127,-31,19,115],[19149,155,-38,0,117],[9365,124,-31,21,114],[139199,159,-39,0,120],[20706,127,-31,27,123],[19521,121,-30,9,100],[16685,111,-27,0,84]];
  for(const [id,b,w,g,t] of rows){const p=d.players.find(p=>p.person_id===id);assert.equal(p.pp_base,t);assert.equal(p.previous_season_net,w+g);assert.equal(p.previous_status,'ok');assert.deepEqual(p.pp_history.filter(h=>h.season_id===37),[{season_id:37,pp:b,withdrawal:w,gained:g,total:t,missing:false}]);assert.equal(b+w+g,t);}
+});
+
+test('Lot manuel du 31 décembre : 14 fiches vérifiées et reclassement du gain de 11 PP',async()=>{
+ const page=await readFile(new URL('../index.html',import.meta.url),'utf8'),d=parseEmbedded(page).data;
+ if(Number(d.season.id)!==38||d.province.last_pp_update_at!=='2026-12-07T17:53:50.062Z')return;
+ const rows=[[15509,263,-65,0,198],[125599,229,-57,28,200],[137711,240,-60,7,187],[182583,241,-60,0,181],[28734,197,-49,32,180],[19218,227,-56,0,171],[13588,225,-56,0,169],[200285,181,-45,7,143],[134038,186,-46,0,140],[49072,185,-46,0,139],[131892,167,-41,4,130],[131790,165,-41,0,124],[105397,155,-38,3,120],[170073,129,-32,35,132]];
+ for(const [id,b,w,g,t] of rows){
+   const p=d.players.find(p=>p.person_id===id);
+   assert.deepEqual([p.pp_base,p.pp_withdrawal,p.pp_gained,p.pp_total,p.pp_season],[b,w,g,t,w+g]);
+   assert.deepEqual(p.pp_history.filter(h=>h.season_id===38),[{season_id:38,pp:b,withdrawal:w,gained:g,total:t,missing:false}]);
+ }
+ const marker=page.match(/'2026-12-31':\{season:38,globalAt:'2026-12-07T17:53:50.062Z',pp:(\[[^\]]+\]),license:\[\]\}/);
+ assert(marker);assert.deepEqual(JSON.parse(marker[1]),rows.map(r=>r[0]).sort((a,b)=>a-b));
+ const c=new Intl.Collator('fr',{sensitivity:'base',numeric:true}),name=p=>[p.first_name,p.last_name].join(' ');
+ const ranked=d.players.filter(p=>p.license_status==='active'&&+p.series_season_id===38&&/^1[NPKCT]H?$/.test(p.series)).sort((a,b)=>b.pp_total-a.pp_total||b.pp_base-a.pp_base||c.compare(name(a),name(b)));
+ assert.equal(ranked.length,381);ranked.forEach((p,i)=>assert.equal(p.rank,i+1));
+ assert.deepEqual(ranked.slice(174,180).map(p=>p.person_id),[125599,125454,15509,11538,125110,19249]);
+ assert.equal(d.count,391);assert.equal(d.watchlist.length,70);
+ assert.equal(d.province.last_update_scope.type,'pp-partial');
 });

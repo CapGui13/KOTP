@@ -148,9 +148,6 @@ td.ic-cell{text-align:center}
 .watchlist-star-slot{display:inline-flex;align-items:center;justify-content:center;flex:0 0 12px;width:12px;height:12px}
 .watchlist-star{display:inline-flex;color:#a86f08;line-height:1}
 .watchlist-star svg{width:12px;height:12px;display:block;fill:currentColor}
-.external-marker{display:inline-flex;align-items:center;flex:0 0 auto;color:#526174;font-weight:800;font-size:12px;line-height:1}
-.external-legend{font-size:11px;color:#526174;text-align:right;padding:3px 14px}
-.external-legend[hidden]{display:none}
 #ranking col:first-child{width:62px!important}
 #ranking td.rank{padding-left:4px;padding-right:4px}
 .dual-ranks .rank-status{display:none}
@@ -227,7 +224,6 @@ td.peak-cell{border-left:1px solid #e9eef3;text-align:center;color:#718398;font-
     <button type="button" class="search-reset" id="clearSearch" aria-label="Effacer la recherche" title="Effacer la recherche" hidden>×</button>
   </div>
 </div>
-<div id="externalLegend" class="external-legend" hidden>† Hors Provence</div>
 <div class="mobile-toolbar" aria-label="Tri du classement mobile">
   <span class="mobile-count" id="mobileCount"></span>
   <label class="mobile-sort-label" for="mobileSort">Tri :</label>
@@ -381,7 +377,7 @@ function rankWithMarker(r,ranks,key,mobile=false){
  return '<span class="rank-line"><span class="rank-status">'+verificationMarker(r)+'</span><span class="rank-value">'+value+'</span></span>';
 }
 function watchlistMarker(r){
- if(r.external_provence)return historyLinksEnabled&&watchlistView?'<span class="external-marker" title="Hors Provence" aria-label="Hors Provence">†</span>':'';
+ if(r.external_provence)return '';
  if(!historyLinksEnabled||!watchedPlayerIds.has(Number(r.person_id)))return '';
  // Ne pas montrer l'étoile lorsque la vue est déjà limitée à la watchlist.
  // Le même emplacement reste réservé pour éviter de modifier la hauteur des lignes.
@@ -498,7 +494,6 @@ function render(){
  if(window.matchMedia('(max-width:760px)').matches && !['rank','ic','pp_gained','peak_pp'].includes(sortKey)){sortKey='rank';sortDir=1;}
  const words=normalizeSearch(searchInput.value).split(' ').filter(Boolean);
  const baseVisible=watchlistView?[...list.filter(r=>watchedPlayerIds.has(Number(r.person_id))),...externalList]:list;
- document.querySelector('#externalLegend').hidden=!watchlistView||externalList.length===0;
  const visible=words.length?baseVisible.filter(r=>{
   const haystack=normalizeSearch(displayName(r)+' '+r.club_name);
   return words.every(word=>haystack.includes(word));

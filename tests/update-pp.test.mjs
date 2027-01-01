@@ -442,3 +442,19 @@ test('Lot manuel du 31 décembre : 14 fiches vérifiées et reclassement du gain
  assert.equal(d.count,391);assert.equal(d.watchlist.length,70);
  assert.equal(d.province.last_update_scope.type,'pp-partial');
 });
+
+test('Hors Provence : six fiches distinctes, données régionales et rangs préservés',async()=>{
+ const page=await readFile(new URL('../index.html',import.meta.url),'utf8'),d=parseEmbedded(page).data;
+ const external=d.watchlist_external;
+ assert.equal(external.length,6);
+ assert.equal(new Set(external.map(p=>p.person_id)).size,6);
+ for(const p of external){
+  assert.ok(p.external_provence);assert.equal(p.rank,null);assert.ok(!d.players.some(r=>r.person_id===p.person_id));
+  assert.equal(p.pp_base+p.pp_withdrawal+p.pp_gained,p.pp_total);assert.equal(p.pp_withdrawal+p.pp_gained,p.pp_season);
+  assert.ok(p.peak_pp>=p.pp_base&&p.peak_pp>=p.pp_total);
+  assert.equal(p.series_season_id,d.season.id);
+ }
+ const base=data();base.watchlist_external=external;const source=serializeEmbedded(html(),base);
+ const res=await updateDocument(source,{api:{currentSeason:async()=>({id:38}),ranking:async()=>({iv:{ppSeason:3}})}});
+ assert.deepEqual(parseEmbedded(res.html).data.watchlist_external,external);
+});

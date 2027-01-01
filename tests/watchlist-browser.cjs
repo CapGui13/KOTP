@@ -44,13 +44,12 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://127.0
  await page.locator('thead th[data-key="ic"]').click();eq((await starIds()).sort((a,b)=>a-b),[...expected].sort((a,b)=>a-b));eq(await page.locator('.updated-today').count(),fullMarkers);ok(await marksHiddenInDualRanks(),'dual-ranks checks hidden without reserving rank space');ok(await page.evaluate(()=>window.__sortRow.isConnected&&window.__sortMarker.isConnected),'row and existing marker reused');
  await page.locator('thead th[data-key="rank"]').click();eq(await desktopIds(),rows.map(x=>+x.person_id));eq(await starIds(),expected);ok(await marksBeforeRank(),'checks restored after returning to general rank');ok(await page.evaluate(()=>window.__sortRow.isConnected&&window.__sortMarker.isConnected),'row and existing marker retained after returning to general rank');
  await toggle();eq(await button.getAttribute('aria-pressed'),'true');eq(await desktopIds(),watchExpected);eq(await ranking.getAttribute('aria-pressed'),'false');eq((await ranking.textContent()).trim(),'Classement');eq(await starIds(),[]);
- const markerRows=()=>page.locator('.external-marker').evaluateAll(es=>es.map(e=>({id:Number(e.closest('[data-player-id]').dataset.playerId),after:e.previousElementSibling?.classList.contains('iv-badge'),label:e.title})));
- eq((await markerRows()).map(e=>e.id).sort((a,b)=>a-b),externalPlayers.map(p=>p.person_id).sort((a,b)=>a-b));ok((await markerRows()).every(e=>e.after&&e.label==='Hors Provence'),'external badges after series');ok(await page.locator('#externalLegend').isVisible());
+ eq(await page.locator('.external-marker').count(),0);eq(await page.locator('#externalLegend').count(),0);
  const rankBefore=await page.locator('#ranking tbody td.rank').allTextContents();eq(rankBefore,watchRows.map(p=>p.external_provence?'—':String(p.rank)));
  await page.locator('#playerSearch').fill(rows.find(x=>watchIds.has(+x.person_id)).last_name);let searched=await desktopIds();ok(searched.length>=1&&searched.every(x=>allWatchIds.has(x)));await page.locator('#playerSearch').fill('not-a-player-in-browser-test');eq(await desktopIds(),[]);await page.locator('#playerSearch').fill('');eq(await desktopIds(),watchExpected);
  await page.locator('thead th[data-key="ic"]').click();ok((await desktopIds()).every(x=>allWatchIds.has(x)));await page.locator('thead th[data-key="rank"]').click();eq(await desktopIds(),watchExpected);
  await toggle();eq(await desktopIds(),rows.map(p=>+p.person_id));eq(await ranking.getAttribute('aria-pressed'),'true');eq((await button.textContent()).trim(),'Watchlist ★');await toggle();eq(await desktopIds(),watchExpected);
- for(const width of [430,390,360,320]){await page.setViewportSize({width,height:844});eq(await mobileIds(),watchExpected);eq(await page.locator('.external-marker').count(),externalPlayers.length);eq(await starIds(),[]);ok(await marksBeforeRank(),'checks before ranks on mobile '+width);ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'no page overflow '+width);ok(await button.isVisible());for(const key of ['ic','pp_gained','peak_pp','rank']){await page.locator('#mobileSort').selectOption(key);ok((await mobileIds()).every(x=>allWatchIds.has(x)));ok(key==='rank'?await marksBeforeRank():await marksHiddenInDualRanks(),'correct check visibility on mobile '+width+' '+key);ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));} }
+ for(const width of [430,390,360,320]){await page.setViewportSize({width,height:844});eq(await mobileIds(),watchExpected);eq(await page.locator('.external-marker').count(),0);eq(await starIds(),[]);ok(await marksBeforeRank(),'checks before ranks on mobile '+width);ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'no page overflow '+width);ok(await button.isVisible());for(const key of ['ic','pp_gained','peak_pp','rank']){await page.locator('#mobileSort').selectOption(key);ok((await mobileIds()).every(x=>allWatchIds.has(x)));ok(key==='rank'?await marksBeforeRank():await marksHiddenInDualRanks(),'correct check visibility on mobile '+width+' '+key);ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));} }
  // Toggling must never move the button or the first surviving player on-screen.
  // Deep mobile positions use window scroll, desktop uses the table's own scroll.
  const scrollState=()=>page.evaluate(()=>{
@@ -75,19 +74,19 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://127.0
   const sameView=await scrollState(),sameIds=width<=760?await mobileIds():await desktopIds();
   await button.click();await settle();const unchanged=await scrollState();
   eq(unchanged.id,sameView.id);close(unchanged.y,sameView.y,'active Watchlist no jump '+width);close(unchanged.scroll,sameView.scroll,'active Watchlist no movement '+width);eq(width<=760?await mobileIds():await desktopIds(),sameIds);
-  const topWatch=await scrollState();await toggle();await settle();let full=await scrollState();eq(await page.locator('.external-marker').count(),0);ok(await page.locator('#externalLegend').isHidden());eq((await starIds()).sort((a,b)=>a-b),[...expected].sort((a,b)=>a-b));ok(await marksBeforeRank(),'checks shifted before ranks '+width);ok(await starsAfterSeries(),'stars after series '+width);
+  const topWatch=await scrollState();await toggle();await settle();let full=await scrollState();eq(await page.locator('.external-marker').count(),0);eq(await page.locator('#externalLegend').count(),0);eq((await starIds()).sort((a,b)=>a-b),[...expected].sort((a,b)=>a-b));ok(await marksBeforeRank(),'checks shifted before ranks '+width);ok(await starsAfterSeries(),'stars after series '+width);
   close(full.scroll,topWatch.scroll,'top scroll unchanged '+width);close(full.x,topWatch.x,'button x unchanged '+width);close(full.width,topWatch.width,'button width unchanged '+width);close(full.height,topWatch.height,'toolbar height unchanged '+width);close(full.buttonY,topWatch.buttonY,'button y unchanged '+width);
   const activeFull=await scrollState();await ranking.click();await settle();const noChange=await scrollState();eq(noChange.id,activeFull.id);close(noChange.scroll,activeFull.scroll,'active Classement no jump '+width);
   await toggle();await settle();
   await page.evaluate(()=>{if(innerWidth<=760)scrollTo(0,2400);else document.querySelector('.table-scroll').scrollTo(70,1500)});await settle();
   const before=await scrollState();
   const externalFirst=externalPlayers.some(p=>String(p.person_id)===before.id);
-  const anchor=externalFirst?await page.evaluate(()=>{
+  const anchor=externalFirst?await page.evaluate((externalIds)=>{
    const mobile=innerWidth<=760,cut=mobile?Math.max(0,document.querySelector('.search-toolbar').getBoundingClientRect().bottom):document.querySelector('#ranking thead').getBoundingClientRect().bottom;
    const rows=[...document.querySelectorAll(mobile?'#mobileRanking [data-player-id]':'#ranking tbody [data-player-id]')];
-   const r=rows.find(r=>r.getBoundingClientRect().bottom>cut+1&&!r.querySelector('.external-marker'));
+   const r=rows.find(r=>r.getBoundingClientRect().bottom>cut+1&&!externalIds.includes(Number(r.dataset.playerId)));
    return {id:r?.dataset.playerId,y:r?.getBoundingClientRect().top-cut};
-  }):before;
+  },externalPlayers.map(p=>Number(p.person_id))):before;
   await toggle();await settle();full=await scrollState();
   if(!externalFirst){eq(full.id,before.id);close(full.y,before.y,'same player pixel offset '+width);}else{ok(!externalPlayers.some(p=>String(p.person_id)===full.id),'external row never appears in ranking after toggle');ok(await page.locator('[data-player-id="'+anchor.id+'"]').count()===1,'nearest regional anchor persists');}
   close(full.left,before.left,'horizontal scroll preserved '+width);close(full.x,before.x,'button x unchanged deep '+width);close(full.buttonY,before.buttonY,'button y unchanged deep '+width);

@@ -1,6 +1,6 @@
 /* KOTP : page principale toujours recherchée en ligne en priorité.
    Le cache sert uniquement au démarrage hors connexion. */
-const CACHE_VERSION = 'kotp-shell-v22';
+const CACHE_VERSION = 'kotp-shell-v23';
 const APP_ROOT = self.registration.scope;
 const HOME_URL = new URL('./', APP_ROOT).href;
 const MANUAL_MODULE = './scripts/manual-pp.mjs?v=10';
